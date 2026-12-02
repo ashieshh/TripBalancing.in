@@ -63,8 +63,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for same-origin static assets only.
-  if (url.origin !== self.location.origin) return;
+  // Cache only Vite's fingerprinted build assets. Never cache arbitrary same-origin
+  // JSON, HTML, account routes, or other potentially personalized responses.
+  const isFingerprintableAsset = url.origin === self.location.origin &&
+    url.pathname.startsWith('/assets/') &&
+    /\\.(?:js|css|woff2?|ttf|otf|svg|png|jpe?g|webp)$/i.test(url.pathname);
+
+  if (!isFingerprintableAsset) return;
 
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
