@@ -27,6 +27,14 @@ const tests = [
   ['RLS buddy write status only', /grant update \(status\) on public\.buddy_invitations to authenticated/i.test(sql)],
   ['RLS shared trip read policy exists', /Accepted buddies can view shared trips/.test(sql)],
   ['payment ID uniqueness exists', /payments_razorpay_payment_id_uidx/.test(sql)],
+  ['trip reads fail closed on Supabase errors', /Supabase load trips error:[\s\S]*?throw new Error\("Your trips could not be loaded/.test(db)],
+  ['trip creation never falls back to local storage', !/Supabase insert trip error, saving locally|return localMock\.createTrip/.test(db)],
+  ['trip update confirms an affected row', /\.update\(payload\)[\s\S]{0,120}\.select\('id'\)[\s\S]{0,160}if \(!data\?\.length\)/.test(db)],
+  ['trip delete confirms an affected row', /\.delete\(\)[\s\S]{0,100}\.select\('id'\)[\s\S]{0,160}if \(!data\?\.length\)/.test(db)],
+  ['invitation failures never fall back to mock storage', !/buddy_invitations error, using mock|return localMock\.getInvitationsForUser|return localMock\.getInvitationsForTrip|await localMock\.updateInvitationStatus/.test(db)],
+  ['invitation status update confirms recipient permission', /Invitation not found or you are not its recipient/.test(db)],
+  ['shared trip query failures are surfaced', /Supabase shared trips query failed:[\s\S]*?Shared trips could not be loaded/.test(db)],
+  ['trip and invitation action errors are shown to users', /dataActionError[\s\S]{0,500}Action could not be completed/.test(app)],
 ];
 
 let failed = 0;
