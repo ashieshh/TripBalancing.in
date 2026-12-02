@@ -202,6 +202,13 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
           </div>
         )}
 
+        {!db.isConfigured && !import.meta.env.DEV && (
+          <div role="alert" className="p-3 mb-5 border rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 text-xs leading-relaxed">
+            <span className="font-semibold block mb-0.5">Sign-in is temporarily unavailable.</span>
+            The authentication service is not configured. Please contact support rather than creating a local demo account.
+          </div>
+        )}
+
         {/* Tab Selector (only for Login and Register views) */}
         {(view === "login" || view === "register") && (
           <div className="flex p-1 mb-6 bg-slate-100 dark:bg-slate-900 rounded-2xl">
