@@ -68,7 +68,7 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
       if (view === "login") {
         const { data, error: err } = await db.signIn(email, password);
         if (err) throw err;
-        if (data?.user && data?.session) {
+        if (data && "session" in data && data.user && data.session) {
           onSuccess(data.user);
         } else {
           throw new Error("Sign-in did not establish a valid session. Please verify your email or try again.");
@@ -84,7 +84,7 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
         }
         const { data, error: err } = await db.signUp(email, password, fullName, countryCode);
         if (err) throw err;
-        if (data?.user && data?.session) {
+        if (data && "session" in data && data.user && data.session) {
           onSuccess(data.user);
         } else {
           // Supabase may require email confirmation before it creates an authenticated session.
