@@ -28,7 +28,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((cacheNames) => Promise.all(
         cacheNames
-          .filter((cache) => cache !== CACHE_NAME)
+          .filter((cache) => cache.startsWith('tripbalancing-') && cache !== CACHE_NAME)
           .map((cache) => caches.delete(cache))
       ))
       .then(() => self.clients.claim())
