@@ -1,10 +1,28 @@
 import { createClient } from "@supabase/supabase-js";
 import { Itinerary, TripRecord, TravelStyle, BuddyInvitation, UserProfile } from "../types";
 
-const supabaseUrl = (import.meta as any).env.VITE_SUPABASE_URL;
-const supabaseAnonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = String((import.meta as any).env.VITE_SUPABASE_URL || "").trim();
+const supabaseAnonKey = String((import.meta as any).env.VITE_SUPABASE_ANON_KEY || "").trim();
 
-export const isRealSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey && supabaseUrl !== "YOUR_SUPABASE_URL");
+const isValidSupabaseUrl = (() => {
+  try {
+    const parsed = new URL(supabaseUrl);
+    const isSecureProtocol = parsed.protocol === "https:";
+    const isLocalDevelopmentUrl = import.meta.env.DEV &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+    return (isSecureProtocol || isLocalDevelopmentUrl) &&
+      parsed.hostname.length > 0 &&
+      !/YOUR_SUPABASE_URL|example\\.supabase\\.co/i.test(supabaseUrl);
+  } catch {
+    return false;
+  }
+})();
+
+const isValidSupabaseKey = supabaseAnonKey.length > 0 &&
+  !/^YOUR_|^replace[-_ ]?me|^placeholder$/i.test(supabaseAnonKey);
+
+export const isRealSupabaseConfigured = isValidSupabaseUrl && isValidSupabaseKey;
 
 // Initialize real Supabase client if configured
 export const supabase = isRealSupabaseConfigured
