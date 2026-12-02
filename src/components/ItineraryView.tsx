@@ -26,6 +26,7 @@ interface ItineraryViewProps {
   onUpdateItinerary?: (tripId: string | null, updatedItinerary: Itinerary) => void;
   isReadOnly?: boolean;
   onInviteBuddy?: () => void;
+  userEmail?: string;
 }
 
 export default function ItineraryView({ 
@@ -40,7 +41,8 @@ export default function ItineraryView({
   onSubmitReview,
   onUpdateItinerary,
   isReadOnly = false,
-  onInviteBuddy
+  onInviteBuddy,
+  userEmail = ""
 }: ItineraryViewProps) {
   const [activeTab, setActiveTab] = useState<"itinerary" | "places" | "food" | "packing" | "weather" | "budget">("itinerary");
   const [searchQuery, setSearchQuery] = useState("");
@@ -224,20 +226,7 @@ export default function ItineraryView({
     return `https://static-maps.yandex.ru/1.x/?ll=${longitude},${latitude}&z=11&l=map&size=650,300&lang=en_US`;
   };
 
-  const getTravellerEmail = (): string => {
-    try {
-      const sessionStr = localStorage.getItem("tripbalancing_mock_session");
-      if (sessionStr) {
-        const session = JSON.parse(sessionStr);
-        if (session && session.user && session.user.email) {
-          return session.user.email;
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
-    return "yadavvashish@gmail.com";
-  };
+  const getTravellerEmail = (): string => userEmail || "Traveler";
 
   const renderSafeRupee = (text: string | undefined | null) => {
     if (!text) return "";
