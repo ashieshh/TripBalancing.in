@@ -525,17 +525,18 @@ export const db = {
               const localTrips: TripRecord[] = JSON.parse(localTripsStr);
               const userLocalTrips = localTrips.filter(t => t.userId === userId);
               if (userLocalTrips.length > 0) {
-                const { data: existingTrips } = await supabase
+                const { data: existingTrips, error: existingTripsError } = await supabase
                   .from('trips')
                   .select('id, destination, start_date')
                   .eq('user_id', userId);
+                if (existingTripsError) throw existingTripsError;
 
                 const existingSet = new Set((existingTrips || []).map(t => `${t.destination}_${t.start_date}`));
 
                 for (const trip of userLocalTrips) {
                   const key = `${trip.destination}_${trip.startDate}`;
                   if (!existingSet.has(key)) {
-                    await supabase.from('trips').insert([{
+                    const { error: insertError } = await supabase.from('trips').insert([{
                       user_id: userId,
                       destination: trip.destination,
                       start_date: trip.startDate,
@@ -545,14 +546,18 @@ export const db = {
                       travel_style: trip.travelStyle,
                       itinerary: trip.itinerary
                     }]);
+                    if (insertError) throw insertError;
+                    existingSet.add(key);
                   }
                 }
               }
             }
+            // Mark complete only after every owned legacy trip was checked/imported.
+            localStorage.setItem(migrationFlag, "true");
           } catch (e) {
-            console.warn("Local trips migration warning:", e);
+            // Leave the flag unset so a transient database failure can be retried.
+            console.warn("Local trips migration incomplete; it will be retried:", e);
           }
-          localStorage.setItem(migrationFlag, "true");
         }
 
         return finalProfile;
@@ -906,7 +911,8 @@ export const db = {
       });
       return { data, error };
     } else {
-      // Mock mode: simulate success instantly
+      assertMockMode();
+      // Development-only mock mode: simulate success instantly.
       return { data: { email }, error: null };
     }
   },
@@ -918,7 +924,8 @@ export const db = {
       });
       return { data, error };
     } else {
-      // Mock mode: update password in local storage if we can trace the user
+      assertMockMode();
+      // Development-only mock mode: update password in local storage if we can trace the user.
       const searchParams = new URLSearchParams(window.location.search);
       const email = searchParams.get("email");
       if (email) {
