@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tripbalancing-v2';
+const CACHE_NAME = 'tripbalancing-v3';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_ASSETS = [
@@ -55,13 +55,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
-          // Cache fresh copy of navigable pages
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
+          // Navigation responses may contain account-specific HTML; never persist them.
           return networkResponse;
         })
         .catch(async () => {
@@ -77,18 +71,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. API requests (/api/*)
+  // 2. API requests (/api/*): network-only. Authenticated responses must never
+  // enter Cache Storage or be replayed to another session after a network failure.
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+      fetch(request).catch(() => new Response(
+        JSON.stringify({ error: 'Network unavailable' }),
+        {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store'
           }
-          return networkResponse;
-        })
-        .catch(() => caches.match(request))
+        }
+      ))
     );
     return;
   }

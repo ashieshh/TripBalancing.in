@@ -225,18 +225,21 @@ export default function ItineraryView({
   };
 
   const getTravellerEmail = (): string => {
-    try {
-      const sessionStr = localStorage.getItem("tripbalancing_mock_session");
-      if (sessionStr) {
-        const session = JSON.parse(sessionStr);
-        if (session && session.user && session.user.email) {
-          return session.user.email;
+    // Legacy mock-session lookup is limited to local development only.
+    if (import.meta.env.DEV) {
+      try {
+        const sessionStr = localStorage.getItem("tripbalancing_mock_session");
+        if (sessionStr) {
+          const session = JSON.parse(sessionStr);
+          if (session && session.user && session.user.email) {
+            return session.user.email;
+          }
         }
+      } catch (e) {
+        // Ignore invalid development-only mock data.
       }
-    } catch (e) {
-      // ignore
     }
-    return "yadavvashish@gmail.com";
+    return "your trip";
   };
 
   const renderSafeRupee = (text: string | undefined | null) => {
