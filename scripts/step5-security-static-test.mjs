@@ -38,7 +38,7 @@ const tests = [
   ['password reset mock cannot report production success', /async resetPasswordForEmail[\s\S]{0,300}assertMockMode\(\)/.test(db)],
   ['password update mock cannot report production success', /async updateUserPassword[\s\S]{0,300}assertMockMode\(\)/.test(db)],
   ['legacy trip migration retries after database failure', /localStorage\.setItem\(migrationFlag, "true"\)[\s\S]{0,240}migration incomplete; it will be retried/.test(db)],
-  ['signup requires an authenticated session before app login', /data\?\.user && data\?\.session/.test(fs.readFileSync('src/components/AuthModal.tsx', 'utf8'))],
+  ['signup requires an authenticated session before app login', /data && "session" in data && data\.user && data\.session/.test(fs.readFileSync('src/components/AuthModal.tsx', 'utf8'))],
 ];
 
 let failed = 0;
