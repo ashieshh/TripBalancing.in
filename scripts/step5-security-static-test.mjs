@@ -35,6 +35,10 @@ const tests = [
   ['invitation status update confirms recipient permission', /Invitation not found or you are not its recipient/.test(db)],
   ['shared trip query failures are surfaced', /Supabase shared trips query failed:[\s\S]*?Shared trips could not be loaded/.test(db)],
   ['trip and invitation action errors are shown to users', /dataActionError[\s\S]{0,500}Action could not be completed/.test(app)],
+  ['password reset mock cannot report production success', /async resetPasswordForEmail[\s\S]{0,300}assertMockMode\(\)/.test(db)],
+  ['password update mock cannot report production success', /async updateUserPassword[\s\S]{0,300}assertMockMode\(\)/.test(db)],
+  ['legacy trip migration retries after database failure', /migration incomplete; it will be retried[\s\S]{0,160}localStorage\.setItem\(migrationFlag, "true"\)/.test(db)],
+  ['signup requires an authenticated session before app login', /data\?\.user && data\?\.session/.test(fs.readFileSync('src/components/AuthModal.tsx', 'utf8'))],
 ];
 
 let failed = 0;
