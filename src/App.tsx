@@ -1154,7 +1154,8 @@ export default function App() {
 
             <Suspense fallback={<SuspenseFallback />}>
               <ItineraryView 
-                itinerary={activeItinerary} 
+                itinerary={activeItinerary}
+                userEmail={user?.email || ""} 
                 onSave={handleSaveTrip}
                 isSaving={saving}
                 isSaved={isCurrentlySaved}
