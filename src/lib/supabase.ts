@@ -291,6 +291,14 @@ export const localMock = new Proxy(localMockInstance, {
   }
 });
 
+// Local mock data is strictly a development convenience. Production must never
+// read or write customer data through browser storage when Supabase is unavailable.
+function assertMockMode(): void {
+  if (!import.meta.env.DEV) {
+    throw new Error("TripBalancing data service is unavailable. Please try again later or contact support.");
+  }
+}
+
 // Unified API Wrapper that checks for config and delegates appropriately
 export const db = {
   isMock: !isRealSupabaseConfigured,
@@ -398,6 +406,7 @@ export const db = {
         return null;
       }
     } else {
+      assertMockMode();
       const mockProfiles = JSON.parse(localStorage.getItem("tripbalancing_mock_profiles") || "{}");
       return mockProfiles[userId] || null;
     }
@@ -445,6 +454,7 @@ export const db = {
         return null;
       }
     } else {
+      assertMockMode();
       const mockProfiles = JSON.parse(localStorage.getItem("tripbalancing_mock_profiles") || "{}");
       const existing = mockProfiles[profile.id] || {
         id: profile.id,
@@ -492,7 +502,7 @@ export const db = {
             const localTripsStr = localStorage.getItem("tripbalancing_mock_trips");
             if (localTripsStr) {
               const localTrips: TripRecord[] = JSON.parse(localTripsStr);
-              const userLocalTrips = localTrips.filter(t => t.userId === userId || !t.userId);
+              const userLocalTrips = localTrips.filter(t => t.userId === userId);
               if (userLocalTrips.length > 0) {
                 const { data: existingTrips } = await supabase
                   .from('trips')
@@ -530,6 +540,7 @@ export const db = {
         return null;
       }
     } else {
+      assertMockMode();
       const oldPlan = (localStorage.getItem(`tripbalancing_plan_${userId}`) || "free") as any;
       const oldFreeUsedStr = localStorage.getItem(`tripbalancing_free_trips_used_${userId}`);
       const oldPaidBalanceStr = localStorage.getItem(`tripbalancing_paid_trips_balance_${userId}`);
