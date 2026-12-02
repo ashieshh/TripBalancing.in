@@ -67,7 +67,7 @@ self.addEventListener('fetch', (event) => {
   // JSON, HTML, account routes, or other potentially personalized responses.
   const isFingerprintableAsset = url.origin === self.location.origin &&
     url.pathname.startsWith('/assets/') &&
-    /\\.(?:js|css|woff2?|ttf|otf|svg|png|jpe?g|webp)$/i.test(url.pathname);
+    /\.(?:js|css|woff2?|ttf|otf|svg|png|jpe?g|webp)$/i.test(url.pathname);
 
   if (!isFingerprintableAsset) return;
 
