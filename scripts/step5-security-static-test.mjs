@@ -31,7 +31,7 @@ const tests = [
   ['trip creation never falls back to local storage', !/Supabase insert trip error, saving locally/.test(db)],
   ['trip update confirms an affected row', /\.update\(payload\)[\s\S]*?\.select\('id'\)[\s\S]*?if \(!data\?\.length\)/.test(db)],
   ['trip delete confirms an affected row', /\.delete\(\)[\s\S]*?\.select\('id'\)[\s\S]*?if \(!data\?\.length\)/.test(db)],
-  ['invitation failures never fall back to mock storage', !/using mock/.test(db) && (db.match(/return localMock\\.getInvitationsForUser\\(email\\);/g) || []).length === 1 && (db.match(/return localMock\\.getInvitationsForTrip\\(tripId\\);/g) || []).length === 1 && (db.match(/await localMock\\.updateInvitationStatus\\(invitationId, status\\);/g) || []).length === 1],
+  ['invitation failures never fall back to mock storage', !/using mock/.test(db) && (db.match(/return localMock\.getInvitationsForUser\(email\);/g) || []).length === 1 && (db.match(/return localMock\.getInvitationsForTrip\(tripId\);/g) || []).length === 1 && (db.match(/await localMock\.updateInvitationStatus\(invitationId, status\);/g) || []).length === 1],
   ['invitation status update confirms recipient permission', /Invitation not found or you are not its recipient/.test(db)],
   ['shared trip query failures are surfaced', /Supabase shared trips query failed:[\s\S]*?Shared trips could not be loaded/.test(db)],
   ['trip and invitation action errors are shown to users', /dataActionError[\s\S]{0,500}Action could not be completed/.test(app)],
