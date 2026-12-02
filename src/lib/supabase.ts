@@ -19,6 +19,8 @@ class LocalMockClient {
   private invitationsKey = "tripbalancing_mock_invitations";
 
   constructor() {
+    // Mock storage is a development-only feature. Never initialize it in production.
+    if (!import.meta.env.DEV) return;
     // Initialize default tables in LocalStorage if not present
     if (!localStorage.getItem(this.usersKey)) {
       localStorage.setItem(this.usersKey, JSON.stringify([]));
@@ -273,7 +275,21 @@ class LocalMockClient {
   }
 }
 
-export const localMock = new LocalMockClient();
+// Guard every externally invoked mock method. Production must never authenticate or
+// persist customer data through browser LocalStorage, even when Supabase is misconfigured.
+const localMockInstance = new LocalMockClient();
+export const localMock = new Proxy(localMockInstance, {
+  get(target, property, receiver) {
+    const value = Reflect.get(target, property, receiver);
+    if (typeof value !== "function") return value;
+    return (...args: unknown[]) => {
+      if (!import.meta.env.DEV) {
+        throw new Error("Local mock storage is disabled outside development. Configure Supabase to continue.");
+      }
+      return Reflect.apply(value, target, args);
+    };
+  }
+});
 
 // Unified API Wrapper that checks for config and delegates appropriately
 export const db = {
