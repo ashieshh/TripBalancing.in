@@ -376,7 +376,8 @@ export const db = {
 
   async getSessionUser() {
     if (isRealSupabaseConfigured && supabase) {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error) throw new Error("Unable to verify your sign-in session. Please sign in again.");
       return session?.user || null;
     } else {
       const session = localMock.getSession();
@@ -386,7 +387,8 @@ export const db = {
 
   async getAccessToken() {
     if (isRealSupabaseConfigured && supabase) {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error) throw new Error("Unable to verify your sign-in session. Please sign in again.");
       return session?.access_token || null;
     }
     return null;
@@ -592,8 +594,7 @@ export const db = {
 
       if (error) {
         console.warn("Supabase load trips error:", error);
-        // Fallback to local trips for smoothness if database table isn't created yet
-        return localMock.fetchTrips(userId);
+        throw new Error("Your trips could not be loaded. Please try again.");
       }
       
       // Map database snake_case fields to camelCase
@@ -643,11 +644,11 @@ export const db = {
         .select();
 
       if (error) {
-        console.warn("Supabase insert trip error, saving locally:", error);
-        return localMock.createTrip(userId, destination, startDate, endDate, budgetAmount, travelers, travelStyle, itinerary);
+        console.warn("Supabase insert trip error:", error);
+        throw new Error("Your trip could not be saved. Please try again.");
       }
-
-      const t = data[0];
+      const t = data?.[0];
+      if (!t) throw new Error("The trip was not saved. Please try again.");
       return {
         id: t.id,
         userId: t.user_id,
@@ -668,14 +669,16 @@ export const db = {
 
   async deleteTrip(tripId: string): Promise<void> {
     if (isRealSupabaseConfigured && supabase) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('trips')
         .delete()
-        .eq('id', tripId);
+        .eq('id', tripId)
+        .select('id');
       if (error) {
-        console.warn("Supabase delete trip error, running local delete:", error);
-        await localMock.deleteTrip(tripId);
+        console.warn("Supabase delete trip error:", error);
+        throw new Error("The trip could not be deleted. You may not have permission to delete it.");
       }
+      if (!data?.length) throw new Error("The trip was not found or you do not have permission to delete it.");
     } else {
       await localMock.deleteTrip(tripId);
     }
@@ -693,14 +696,16 @@ export const db = {
         itinerary
       };
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('trips')
         .update(payload)
-        .eq('id', tripId);
+        .eq('id', tripId)
+        .select('id');
       if (error) {
-        console.warn("Supabase update trip error, running local update:", error);
-        await localMock.updateTrip(tripId, itinerary);
+        console.warn("Supabase update trip error:", error);
+        throw new Error("Your trip changes could not be saved. You may not have permission to edit this trip.");
       }
+      if (!data?.length) throw new Error("The trip was not found or you do not have permission to edit it.");
     } else {
       await localMock.updateTrip(tripId, itinerary);
     }
@@ -717,8 +722,7 @@ export const db = {
 
         if (error) {
           console.warn("Supabase load single trip error:", error);
-          const allTrips = localMock.getTripsLocal();
-          return allTrips.find(t => t.id === tripId) || null;
+          throw new Error("This trip could not be loaded. Please check your access and try again.");
         }
         if (!data) return null;
 
@@ -736,9 +740,8 @@ export const db = {
           category: data.category || data.itinerary?.category
         };
       } catch (err) {
-        console.warn("Failed to load single trip from Supabase, trying local:", err);
-        const allTrips = localMock.getTripsLocal();
-        return allTrips.find(t => t.id === tripId) || null;
+        console.warn("Failed to load single trip from Supabase:", err);
+        throw err instanceof Error ? err : new Error("This trip could not be loaded. Please try again.");
       }
     } else {
       const allTrips = localMock.getTripsLocal();
@@ -749,10 +752,15 @@ export const db = {
   async inviteBuddy(tripId: string, senderEmail: string, recipientEmail: string, accessType: "read" | "write"): Promise<BuddyInvitation> {
     if (isRealSupabaseConfigured && supabase) {
       try {
+        const normalizedSenderEmail = senderEmail.trim().toLowerCase();
+        const normalizedRecipientEmail = recipientEmail.trim().toLowerCase();
+        if (!normalizedSenderEmail || !normalizedRecipientEmail || normalizedSenderEmail === normalizedRecipientEmail) {
+          throw new Error("Enter a valid email address different from your own.");
+        }
         const payload = {
           trip_id: tripId,
-          sender_email: senderEmail,
-          recipient_email: recipientEmail,
+          sender_email: normalizedSenderEmail,
+          recipient_email: normalizedRecipientEmail,
           access_type: accessType,
           status: "pending"
         };
@@ -772,8 +780,8 @@ export const db = {
           createdAt: inv.created_at
         };
       } catch (err) {
-        console.warn("Supabase buddy_invitations error, using mock:", err);
-        return localMock.inviteBuddy(tripId, senderEmail, recipientEmail, accessType);
+        console.warn("Supabase buddy invitation insert error:", err);
+        throw err instanceof Error ? err : new Error("The invitation could not be created. Please check your access and try again.");
       }
     } else {
       return localMock.inviteBuddy(tripId, senderEmail, recipientEmail, accessType);
@@ -798,7 +806,8 @@ export const db = {
           createdAt: inv.created_at
         }));
       } catch (err) {
-        return localMock.getInvitationsForUser(email);
+        console.warn("Supabase received invitations query failed:", err);
+        throw err instanceof Error ? err : new Error("Your invitations could not be loaded. Please try again.");
       }
     } else {
       return localMock.getInvitationsForUser(email);
@@ -823,7 +832,8 @@ export const db = {
           createdAt: inv.created_at
         }));
       } catch (err) {
-        return localMock.getInvitationsForTrip(tripId);
+        console.warn("Supabase trip invitations query failed:", err);
+        throw err instanceof Error ? err : new Error("Trip invitations could not be loaded. Please try again.");
       }
     } else {
       return localMock.getInvitationsForTrip(tripId);
@@ -833,13 +843,16 @@ export const db = {
   async updateInvitationStatus(invitationId: string, status: "accepted" | "declined"): Promise<void> {
     if (isRealSupabaseConfigured && supabase) {
       try {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('buddy_invitations')
           .update({ status })
-          .eq('id', invitationId);
+          .eq('id', invitationId)
+          .select('id');
         if (error) throw error;
+        if (!data?.length) throw new Error("Invitation not found or you are not its recipient.");
       } catch (err) {
-        await localMock.updateInvitationStatus(invitationId, status);
+        console.warn("Supabase invitation status update failed:", err);
+        throw err instanceof Error ? err : new Error("The invitation response could not be saved. Please try again.");
       }
     } else {
       await localMock.updateInvitationStatus(invitationId, status);
@@ -878,7 +891,8 @@ export const db = {
           itinerary: t.itinerary
         }));
       } catch (err) {
-        return localMock.getSharedTripsForUser(email);
+        console.warn("Supabase shared trips query failed:", err);
+        throw err instanceof Error ? err : new Error("Shared trips could not be loaded. Please try again.");
       }
     } else {
       return localMock.getSharedTripsForUser(email);
