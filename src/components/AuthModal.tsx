@@ -68,8 +68,10 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
       if (view === "login") {
         const { data, error: err } = await db.signIn(email, password);
         if (err) throw err;
-        if (data?.user) {
+        if (data?.user && data?.session) {
           onSuccess(data.user);
+        } else {
+          throw new Error("Sign-in did not establish a valid session. Please verify your email or try again.");
         }
       } else {
         if (!isStrongPassword(password)) {
@@ -82,8 +84,12 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
         }
         const { data, error: err } = await db.signUp(email, password, fullName, countryCode);
         if (err) throw err;
-        if (data?.user) {
+        if (data?.user && data?.session) {
           onSuccess(data.user);
+        } else {
+          // Supabase may require email confirmation before it creates an authenticated session.
+          // Do not treat an unverified user object as a signed-in application session.
+          setSuccessMsg("If this email can be registered, a confirmation link will be sent. Please check your inbox before signing in.");
         }
       }
     } catch (err: any) {
