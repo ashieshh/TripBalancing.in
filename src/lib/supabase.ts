@@ -301,7 +301,8 @@ function assertMockMode(): void {
 
 // Unified API Wrapper that checks for config and delegates appropriately
 export const db = {
-  isMock: !isRealSupabaseConfigured,
+  isMock: import.meta.env.DEV && !isRealSupabaseConfigured,
+  isConfigured: isRealSupabaseConfigured,
 
   async signUp(email: string, password?: string, fullName?: string, countryCode?: string) {
     if (isRealSupabaseConfigured && supabase) {
