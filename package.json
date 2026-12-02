@@ -12,7 +12,8 @@
     "test:variants": "node scripts/test-trip-variants.mjs",
     "test:scenarios": "NODE_ENV=test node --import tsx scripts/test-trip-scenarios.mjs",
     "test:seo": "node scripts/test-seo.mjs",
-    "test:quality": "npm run test:variants && npm run test:scenarios && npm run test:seo",
+    "test:security": "node scripts/step5-security-static-test.mjs",
+    "test:quality": "npm run test:variants && npm run test:scenarios && npm run test:seo && npm run test:security",
     "prebuild": "tsx scripts/build-agoda-city-index.ts && node scripts/generate-seo-pages.mjs"
   },
   "dependencies": {
