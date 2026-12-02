@@ -245,6 +245,7 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [dataActionError, setDataActionError] = useState<string | null>(null);
   const [generationNotice, setGenerationNotice] = useState<string | null>(null);
   const [publicReviews, setPublicReviews] = useState<any[]>([]);
 
@@ -512,20 +513,24 @@ export default function App() {
   }, [user]);
 
   const handleAcceptInvitation = async (invitationId: string) => {
+    setDataActionError(null);
     try {
       await db.updateInvitationStatus(invitationId, "accepted");
       await syncUserDashboard();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to accept invitation:", err);
+      setDataActionError(err?.message || "The invitation could not be accepted. Please try again.");
     }
   };
 
   const handleDeclineInvitation = async (invitationId: string) => {
+    setDataActionError(null);
     try {
       await db.updateInvitationStatus(invitationId, "declined");
       await syncUserDashboard();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to decline invitation:", err);
+      setDataActionError(err?.message || "The invitation could not be declined. Please try again.");
     }
   };
 
@@ -636,6 +641,7 @@ export default function App() {
     if (!user || !activeItinerary) return;
 
     setSaving(true);
+    setDataActionError(null);
     try {
       if (activeTripId) {
         // Update existing trip
@@ -656,8 +662,9 @@ export default function App() {
         setActiveTripId(newTrip.id);
         await fetchUserTrips();
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to save itinerary:", err);
+      setDataActionError(err?.message || "Your trip could not be saved. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -689,8 +696,9 @@ export default function App() {
       if (activeTripId === tripId) {
         setActiveItinerary(updatedItinerary);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to update trip notes & rating:", err);
+      setDataActionError(err?.message || "Your trip details could not be updated. Please try again.");
     }
   };
 
@@ -738,8 +746,9 @@ export default function App() {
       if (activeTripId === tripId) {
         setActiveItinerary(updatedItinerary);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to update trip itinerary:", err);
+      setDataActionError(err?.message || "Your itinerary changes could not be saved. Please try again.");
     }
   };
 
@@ -747,6 +756,7 @@ export default function App() {
   const handleDeleteTrip = async (tripId: string) => {
     if (!confirm("Are you sure you want to delete this trip itinerary?")) return;
     setDeletingId(tripId);
+    setDataActionError(null);
     try {
       await db.deleteTrip(tripId);
       if (activeTripId === tripId) {
@@ -754,8 +764,9 @@ export default function App() {
         setActiveTripId(null);
       }
       await fetchUserTrips();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to delete trip:", err);
+      setDataActionError(err?.message || "The trip could not be deleted. Please try again.");
     } finally {
       setDeletingId(null);
     }
@@ -1084,6 +1095,16 @@ export default function App() {
       <main className="max-w-7xl min-[1920px]:max-w-[1800px] min-[2560px]:max-w-[2400px] mx-auto px-4 sm:px-6 py-8">
         
         {/* Error Notification */}
+        {dataActionError && (
+          <div role="alert" className="flex items-start gap-3 p-4 mb-6 border rounded-3xl bg-rose-50/50 dark:bg-rose-950/10 border-rose-100 dark:border-rose-900/30 text-rose-800 dark:text-rose-400">
+            <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500 mt-0.5" />
+            <div className="space-y-1">
+              <h4 className="font-bold">Action could not be completed</h4>
+              <p className="text-sm leading-relaxed">{dataActionError}</p>
+            </div>
+            <button type="button" onClick={() => setDataActionError(null)} className="ml-auto text-xs font-bold underline">Dismiss</button>
+          </div>
+        )}
         {apiError && (
           <div id="trip-planning-error" role="alert" tabIndex={-1} className="flex items-start gap-3 p-4 mb-8 border rounded-3xl bg-rose-50/50 dark:bg-rose-950/10 border-rose-100 dark:border-rose-900/30 text-rose-800 dark:text-rose-400">
             <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500 mt-0.5" />
