@@ -6,6 +6,11 @@ const supabaseAnonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY;
 
 export const isRealSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey && supabaseUrl !== "YOUR_SUPABASE_URL");
 
+// A production build must never silently authenticate users against browser-only mock accounts.
+if (!isRealSupabaseConfigured && import.meta.env.PROD) {
+  throw new Error("TripBalancing is not configured for production authentication. Please contact support.");
+}
+
 // Initialize real Supabase client if configured
 export const supabase = isRealSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
@@ -19,6 +24,9 @@ class LocalMockClient {
   private invitationsKey = "tripbalancing_mock_invitations";
 
   constructor() {
+    // The mock client is development-only; never initialize mock data in a production build.
+    if (import.meta.env.PROD) return;
+
     // Initialize default tables in LocalStorage if not present
     if (!localStorage.getItem(this.usersKey)) {
       localStorage.setItem(this.usersKey, JSON.stringify([]));
@@ -273,11 +281,21 @@ class LocalMockClient {
   }
 }
 
-export const localMock = new LocalMockClient();
+// Guard every mock-client access. In production this also blocks silent fallbacks
+// when a real Supabase request fails, rather than presenting unsaved local data.
+export const localMock = new Proxy(new LocalMockClient(), {
+  get(target, property, receiver) {
+    if (import.meta.env.PROD) {
+      throw new Error("Local mock storage is disabled in production.");
+    }
+    const value = Reflect.get(target, property, receiver);
+    return typeof value === "function" ? value.bind(target) : value;
+  }
+}) as LocalMockClient;
 
 // Unified API Wrapper that checks for config and delegates appropriately
 export const db = {
-  isMock: !isRealSupabaseConfigured,
+  isMock: !isRealSupabaseConfigured && import.meta.env.DEV,
 
   async signUp(email: string, password?: string, fullName?: string, countryCode?: string) {
     if (isRealSupabaseConfigured && supabase) {
