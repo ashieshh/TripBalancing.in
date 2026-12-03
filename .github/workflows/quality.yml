@@ -14,7 +14,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - name: Regenerate lockfile with compatible security fixes
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only || true
+          npm ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tripbalancing-audited-package-lock
+          path: package-lock.json
+          retention-days: 1
       - name: Report dependency audit findings
         run: |
           npm audit --json > /tmp/npm-audit.json || true
@@ -40,11 +49,6 @@ jobs:
             }));
           }
           NODE
-      - name: Preview non-breaking dependency fixes
-        run: |
-          npm audit fix --dry-run > /tmp/npm-audit-fix.log 2>&1 || true
-          echo "Proposed npm audit remediation changes:"
-          grep -E '^(change|remove|add|added|removed|changed|audited|found|up to date)' /tmp/npm-audit-fix.log || true
       - run: npm run test:quality
       - run: npm run lint
       - run: npx vite build
