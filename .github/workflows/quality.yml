@@ -42,18 +42,9 @@ jobs:
           NODE
       - name: Preview non-breaking dependency fixes
         run: |
-          npm audit fix --dry-run --json > /tmp/npm-audit-fix.json || true
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const report = JSON.parse(fs.readFileSync('/tmp/npm-audit-fix.json', 'utf8'));
-          console.log('Dry-run dependency update summary:', JSON.stringify({
-            added: report.added,
-            removed: report.removed,
-            changed: report.changed,
-            audited: report.audit?.metadata?.dependencies?.total,
-            vulnerabilitiesAfter: report.audit?.metadata?.vulnerabilities
-          }));
-          NODE
+          npm audit fix --dry-run > /tmp/npm-audit-fix.log 2>&1 || true
+          echo "Proposed npm audit remediation changes:"
+          grep -E '^(change|remove|add|added|removed|changed|audited|found|up to date)' /tmp/npm-audit-fix.log || true
       - run: npm run test:quality
       - run: npm run lint
       - run: npx vite build
