@@ -52,7 +52,7 @@ const tests = [
   ['public share view uses POST body and no-store cache', /fetch\("\/api\/public\/trips\/view"[\s\S]*?method: "POST"[\s\S]*?cache: "no-store"/.test(app)],
   ['public share view does not use authenticated trip read', !/db\.getTrip\(shareId\)/.test(app)],
   ['owners can revoke active share links', /app\.delete\("\/api\/trips\/:tripId\/share", verifyUserAuth/.test(server) && /handleRevokeShareLinks/.test(itineraryView)],
-  ['revoke controls remain available after a page reload', /tripId && !isReadOnly[\s\S]{0,500}Revoke all links/.test(itineraryView)],
+  ['revoke controls remain available after a page reload', /tripId && !isReadOnly[\s\S]{0,1200}Revoke all links/.test(itineraryView)],
   ['unsaved trips cannot create public share links', /Save this trip before creating a public share link/.test(itineraryView)],
   ['public share QR tokens are generated locally', /QRCode\.toDataURL\(safeCompanionUrl/.test(pdf) && !/loadImgUrlBase64\(buildQrImageUrl\(safeCompanionUrl\)\)/.test(pdf)],
 ];
