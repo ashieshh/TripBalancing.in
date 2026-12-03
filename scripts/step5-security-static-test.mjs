@@ -6,6 +6,8 @@ const db = fs.readFileSync('src/lib/supabase.ts', 'utf8');
 const sql = fs.readFileSync('STEP5_SECURITY_RLS_20260824.sql', 'utf8');
 const buddy = fs.readFileSync('src/components/BuddyInviteModal.tsx', 'utf8');
 const admin = fs.readFileSync('src/components/AdminDashboard.tsx', 'utf8');
+const shareSql = fs.readFileSync('STEP6_PUBLIC_SHARE_LINKS.sql', 'utf8');
+const itineraryView = fs.readFileSync('src/components/ItineraryView.tsx', 'utf8');
 
 const tests = [
   ['itinerary endpoint authenticated', /app\.post\("\/api\/generate-itinerary", verifyUserAuth/.test(server)],
@@ -39,6 +41,17 @@ const tests = [
   ['password update mock cannot report production success', /async updateUserPassword[\s\S]{0,300}assertMockMode\(\)/.test(db)],
   ['legacy trip migration retries after database failure', /localStorage\.setItem\(migrationFlag, "true"\)[\s\S]{0,240}migration incomplete; it will be retried/.test(db)],
   ['signup requires an authenticated session before app login', /data && "session" in data && data\.user && data\.session/.test(fs.readFileSync('src/components/AuthModal.tsx', 'utf8'))],
+  ['share-link creation requires authenticated owner', /app\.post\("\/api\/trips\/:tripId\/share", verifyUserAuth/.test(server) && /\.eq\("user_id", authUser\.id\)/.test(server)],
+  ['share tokens are cryptographically random and hashed', /crypto\.randomBytes\(32\)/.test(server) && /createHash\("sha256"\)/.test(server) && /token_hash: hashPublicTripShareToken\(token\)/.test(server)],
+  ['public share lookup enforces expiry and revocation', /\.is\("revoked_at", null\)[\s\S]*?\.gt\("expires_at", now\)/.test(server)],
+  ['public share reads confirm original trip owner', /\.eq\("user_id", share\.owner_user_id\)/.test(server)],
+  ['public share strips private itinerary fields', /privateNote[\s\S]*?loggedExpenses[\s\S]*?packingChecks/.test(server) && /sanitizePublicTripItinerary\(trip\.itinerary\)/.test(server)],
+  ['share table is inaccessible to browser roles', /revoke all on public\.trip_share_links from public, anon, authenticated/i.test(shareSql) && /grant all on public\.trip_share_links to service_role/i.test(shareSql)],
+  ['share API never publishes raw database trip IDs', !/\?share=\$\{tripId\}|\?shareData=/.test(itineraryView) && /\?share=\$\{encodeURIComponent\(result\.token\)\}/.test(itineraryView)],
+  ['public share view uses POST body and no-store cache', /fetch\("\/api\/public\/trips\/view"[\s\S]*?method: "POST"[\s\S]*?cache: "no-store"/.test(app)],
+  ['public share view does not use authenticated trip read', !/db\.getTrip\(shareId\)/.test(app)],
+  ['owners can revoke active share links', /app\.delete\("\/api\/trips\/:tripId\/share", verifyUserAuth/.test(server) && /handleRevokeShareLinks/.test(itineraryView)],
+  ['unsaved trips cannot create public share links', /Save this trip before creating a public share link/.test(itineraryView)],
 ];
 
 let failed = 0;
