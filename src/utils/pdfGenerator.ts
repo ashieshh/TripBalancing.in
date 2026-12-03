@@ -1039,7 +1039,7 @@ export const exportPremiumTravelPDF = async (
   rawItinerary: Itinerary,
   packingChecks: Record<string, boolean>,
   headerWeather: any[],
-  companionUrl: string = "https://tripbalancing.in"
+  companionUrl: string = ""
 ) => {
   const currencySym = (() => {
     // Planned budget is the authoritative display currency. Fall back to budgetAmount
