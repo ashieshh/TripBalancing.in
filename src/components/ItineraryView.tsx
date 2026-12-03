@@ -316,6 +316,7 @@ export default function ItineraryView({
   const [shareLink, setShareLink] = useState("");
   const [shareBusy, setShareBusy] = useState(false);
   const [shareError, setShareError] = useState("");
+  const [shareNotice, setShareNotice] = useState("");
   const [shareExpiresAt, setShareExpiresAt] = useState("");
   const [isExportingPDF, setIsExportingPDF] = useState(false);
 
@@ -323,6 +324,7 @@ export default function ItineraryView({
     setShareLink("");
     setShareExpiresAt("");
     setShareError("");
+    setShareNotice("");
     setIsCopied(false);
   }, [tripId]);
 
@@ -490,6 +492,7 @@ export default function ItineraryView({
     if (shareBusy) return;
     setShareBusy(true);
     setShareError("");
+    setShareNotice("");
     try {
       const link = await createOrGetPublicShareLink();
       await navigator.clipboard.writeText(link);
@@ -507,6 +510,7 @@ export default function ItineraryView({
     if (!tripId || shareBusy) return;
     setShareBusy(true);
     setShareError("");
+    setShareNotice("");
     try {
       const accessToken = await db.getAccessToken();
       if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
@@ -519,7 +523,7 @@ export default function ItineraryView({
       setShareLink("");
       setShareExpiresAt("");
       setIsCopied(false);
-      setShareError(result?.revokedCount ? "All active public links for this trip have been revoked." : "There were no active public links to revoke.");
+      setShareNotice(result?.revokedCount ? "All active public links for this trip have been revoked." : "There were no active public links to revoke.");
     } catch (err: any) {
       console.error("Failed to revoke public share links:", err);
       setShareError(err?.message || "Could not revoke public share links.");
@@ -2536,7 +2540,7 @@ export default function ItineraryView({
                 <button
                   type="button"
                   onClick={handleCopyShareLink}
-                  disabled={shareBusy || !tripId}
+                  disabled={shareBusy || !tripId || isReadOnly}
                   className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold cursor-pointer transition-all flex-shrink-0"
                 >
                   {isCopied ? (
@@ -2555,9 +2559,12 @@ export default function ItineraryView({
               {shareError && (
                 <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">{shareError}</p>
               )}
-              {shareExpiresAt && (
+              {shareNotice && (
+                <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{shareNotice}</p>
+              )}
+              {tripId && !isReadOnly && (
                 <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>Secure link expires {new Date(shareExpiresAt).toLocaleDateString()}.</span>
+                  <span>{shareExpiresAt ? `Secure link expires ${new Date(shareExpiresAt).toLocaleDateString()}.` : "Manage public sharing access for this trip."}</span>
                   <button
                     type="button"
                     onClick={handleRevokeShareLinks}
