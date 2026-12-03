@@ -477,6 +477,9 @@ assert.ok(itineraryView.includes("getShareLink()"),"PDF export must pass the act
 assert.ok(pdf.includes("SHARED ITINERARY & NAVIGATION")&&pdf.includes("AVAILABLE IN SHARED VIEW"),"PDF companion page must describe the actual shared-view experience");
 assert.doesNotMatch(pdf,/OFFLINE ACCESS|SPLIT EXPENSES|WEATHER FORECAST/,"read-only companion page must not promise unsupported live features");
 assert.ok(itineraryView.includes("read-only shared itinerary"),"in-app QR copy must accurately describe read-only shared access");
-assert.ok(itineraryView.includes("shareData=${encodeURIComponent(b64)}"),"unsaved share links must URL-encode base64 plus signs and padding");
+assert.ok(itineraryView.includes("createOrGetPublicShareLink"),"saved trips must request server-issued public share tokens");
+assert.ok(itineraryView.includes("?share=${encodeURIComponent(result.token)}"),"public share URLs must contain only the server-issued token");
+assert.doesNotMatch(itineraryView,/shareData=|btoa\(unescape/,"public share URLs must never embed itinerary JSON");
+assert.ok(pdf.includes("Save trip and create a secure share link"),"PDF companion QR must not expose an unsaved itinerary payload");
 
 console.log(`Destination scenario regression passed: ${scenarios} behavioral scenarios across ${destinations.length} representative destinations.`);
