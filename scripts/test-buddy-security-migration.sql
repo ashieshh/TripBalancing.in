@@ -178,7 +178,7 @@ values ('00000000-0000-4000-8000-000000000002', 'buddy@example.test');
 insert into public.trips(id, user_id)
 values
   ('trip-owned-by-user-1', '00000000-0000-4000-8000-000000000001'),
-  ('trip-owned-by-user-2', '00000000-0000-4000-8000-000000000002');
+  ('trip-owned-by-user-3', '00000000-0000-4000-8000-000000000003');
 
 -- Owner can create a pending invitation only for a trip they own.
 set role authenticated;
@@ -205,7 +205,7 @@ do $$
 begin
   begin
     insert into public.buddy_invitations(id, trip_id, sender_email, recipient_email, access_type, status)
-    values ('invite-forbidden', 'trip-owned-by-user-2', 'owner@example.test', 'someone@example.test', 'read', 'pending');
+    values ('invite-forbidden', 'trip-owned-by-user-3', 'owner@example.test', 'someone@example.test', 'read', 'pending');
     raise exception 'owner created an invitation for a trip they do not own';
   exception when insufficient_privilege then
     null;
@@ -242,7 +242,7 @@ begin
     raise exception 'accepted recipient could not read the shared trip (visible rows: %)', visible_count;
   end if;
 
-  select count(*) into visible_count from public.trips where id = 'trip-owned-by-user-2';
+  select count(*) into visible_count from public.trips where id = 'trip-owned-by-user-3';
   if visible_count <> 0 then
     raise exception 'recipient could read a trip they were not invited to';
   end if;
