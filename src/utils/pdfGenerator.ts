@@ -1,5 +1,6 @@
 import { Itinerary, HotelRecommend } from "../types";
 import { reconcileItineraryBudget } from "./budgetCalculator";
+import QRCode from "qrcode";
 
 // Helper to load QR code or fall back
 const loadImgUrlBase64 = (url: string): Promise<string | null> => {
@@ -1950,10 +1951,20 @@ export const exportPremiumTravelPDF = async (
     : "";
   // Public companion QR codes are generated only from a server-issued token.
   // Unsaved trips do not embed itinerary data or a placeholder homepage URL.
-  const companionQrTooLong = safeCompanionUrl.length > 1600;
-  const companionQr = !safeCompanionUrl || companionQrTooLong
-    ? null
-    : await loadImgUrlBase64(buildQrImageUrl(safeCompanionUrl));
+  const companionQrTooLong = safeCompanionUrl.length > 1200;
+  let companionQr: string | null = null;
+  if (safeCompanionUrl && !companionQrTooLong) {
+    try {
+      // Generate locally so the bearer token is never sent to a third-party QR service.
+      companionQr = await QRCode.toDataURL(safeCompanionUrl, {
+        errorCorrectionLevel: "H",
+        margin: 2,
+        width: 240
+      });
+    } catch (error) {
+      console.warn("Could not generate local public-share QR code:", error);
+    }
+  }
 
   // ==========================================
   // PAGE 4+: CHRONOLOGICAL ITINERARY (Vertical Timeline)
