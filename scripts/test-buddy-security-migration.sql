@@ -185,7 +185,10 @@ end $$;
 reset role;
 
 -- A sender cannot create an invitation for another user's trip.
-do $
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","email":"owner@example.test"}', false);
+do $$
 begin
   begin
     insert into public.buddy_invitations(id, trip_id, sender_email, recipient_email, access_type, status)
@@ -194,7 +197,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 reset role;
 
 -- Recipient can respond once, but cannot respond again after the pending state ends.
