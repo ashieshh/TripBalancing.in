@@ -1,8 +1,5 @@
 name: TripBalancing quality
 
-permissions:
-  contents: write
-
 on:
   push:
     branches: [main]
@@ -17,28 +14,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Regenerate lockfile with compatible security fixes
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          npm audit fix --package-lock-only || true
-          npm ci
-      - name: Commit audited lockfile to the authorized PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/phase-1-production-safety'
-        run: |
-          cp package-lock.json /tmp/tripbalancing-audited-package-lock.json
-          git checkout -- package-lock.json
-          git fetch origin "$GITHUB_HEAD_REF"
-          git checkout -B "$GITHUB_HEAD_REF" "origin/$GITHUB_HEAD_REF"
-          cp /tmp/tripbalancing-audited-package-lock.json package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "Audited package lock is already current."
-            exit 0
-          fi
-          git commit -m "chore: refresh audited npm lockfile"
-          git push origin "HEAD:$GITHUB_HEAD_REF"
+      - run: npm ci
       - name: Report dependency audit findings
         run: |
           npm audit --json > /tmp/npm-audit.json || true
@@ -64,6 +40,7 @@ jobs:
             }));
           }
           NODE
+      - run: npm audit --audit-level=low
       - run: npm run test:quality
       - run: npm run lint
       - run: npx vite build
