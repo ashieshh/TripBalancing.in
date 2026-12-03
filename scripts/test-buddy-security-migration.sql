@@ -211,17 +211,17 @@ begin
   get diagnostics affected = row_count;
   if affected <> 1 then raise exception 'recipient could not accept a pending invitation (affected rows: %)', affected; end if;
 end $$;
-do $
+do $$
 declare affected integer;
 begin
   update public.buddy_invitations set status = 'declined' where id = 'invite-1';
   get diagnostics affected = row_count;
   if affected <> 0 then raise exception 'recipient changed an already-answered invitation'; end if;
-end $;
+end $$;
 
 -- The real trips SELECT policy must now expose the accepted shared trip to
 -- this recipient, while keeping unrelated trips hidden.
-do $
+do $$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.trips where id = 'trip-owned-by-user-1';
@@ -233,7 +233,7 @@ begin
   if visible_count <> 0 then
     raise exception 'recipient could read a trip they were not invited to';
   end if;
-end $;
+end $$;
 
 -- Column-level grants must prevent changing protected invitation fields.
 do $$
