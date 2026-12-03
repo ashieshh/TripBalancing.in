@@ -313,6 +313,10 @@ export default function ItineraryView({
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printErrorMsg, setPrintErrorMsg] = useState("");
   const [isCopied, setIsCopied] = useState(false);
+  const [shareLink, setShareLink] = useState("");
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const [shareExpiresAt, setShareExpiresAt] = useState("");
   const [isExportingPDF, setIsExportingPDF] = useState(false);
 
   // AI Travel Assistant chat widget states
@@ -446,31 +450,99 @@ export default function ItineraryView({
 
   const progress = getTripProgress();
 
-  const getShareLink = () => {
-    const origin = window.location.origin;
-    const path = window.location.pathname;
-    if (tripId) {
-      return `${origin}${path}?share=${tripId}`;
-    } else {
-      try {
-        const json = JSON.stringify(itinerary);
-        const b64 = btoa(unescape(encodeURIComponent(json)));
-        return `${origin}${path}?shareData=${encodeURIComponent(b64)}`;
-      } catch (e) {
-        console.error("Failed to generate offline share link", e);
-        return `${origin}${path}`;
-      }
+  const getShareLink = () => shareLink || (
+    tripId ? "Select Create & Copy to generate a secure public link." : "Save this trip before creating a public share link."
+  );
+
+  const createOrGetPublicShareLink = async (): Promise<string> => {
+    if (!tripId) throw new Error("Save this trip before creating a public share link.");
+    if (shareLink) return shareLink;
+
+    const accessToken = await db.getAccessToken();
+    if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
+    const response = await fetch(`/api/trips/${encodeURIComponent(tripId)}/share`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${accessToken}`
+      },
+      body: JSON.stringify({})
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result?.token) {
+      throw new Error(result?.error || "Could not create a secure public link.");
+    }
+
+    const link = `${window.location.origin}${window.location.pathname}?share=${encodeURIComponent(result.token)}`;
+    setShareLink(link);
+    setShareExpiresAt(result.expiresAt || "");
+    return link;
+  };
+
+  const handleCopyShareLink = async () => {
+    if (shareBusy) return;
+    setShareBusy(true);
+    setShareError("");
+    try {
+      const link = await createOrGetPublicShareLink();
+      await navigator.clipboard.writeText(link);
+      setIsCopied(true);
+      window.setTimeout(() => setIsCopied(false), 2500);
+    } catch (err: any) {
+      console.error("Failed to create or copy share link:", err);
+      setShareError(err?.message || "Could not create or copy the share link.");
+    } finally {
+      setShareBusy(false);
     }
   };
 
-  const handleCopyShareLink = () => {
-    const link = getShareLink();
-    navigator.clipboard.writeText(link).then(() => {
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2500);
-    }).catch(err => {
-      console.error("Failed to copy share link:", err);
-    });
+  const handleRevokeShareLinks = async () => {
+    if (!tripId || shareBusy) return;
+    setShareBusy(true);
+    setShareError("");
+    try {
+      const accessToken = await db.getAccessToken();
+      if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
+      const response = await fetch(`/api/trips/${encodeURIComponent(tripId)}/share`, {
+        method: "DELETE",
+        headers: { "Authorization": `Bearer ${accessToken}` }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result?.error || "Could not revoke public share links.");
+      setShareLink("");
+      setShareExpiresAt("");
+      setIsCopied(false);
+      setShareError(result?.revokedCount ? "All active public links for this trip have been revoked." : "There were no active public links to revoke.");
+    } catch (err: any) {
+      console.error("Failed to revoke public share links:", err);
+      setShareError(err?.message || "Could not revoke public share links.");
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleShareOnWhatsApp = async () => {
+    if (shareBusy) return;
+    const popup = window.open("about:blank", "_blank");
+    setShareBusy(true);
+    setShareError("");
+    try {
+      const link = await createOrGetPublicShareLink();
+      const dest = itinerary.destination || "our trip";
+      const message = `Hey! Check out our travel itinerary for *${dest}* on TripBalancing! 🌍✈️\n\n${link}`;
+      const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+      if (popup) {
+        popup.opener = null;
+        popup.location.href = whatsappUrl;
+      } else {
+        throw new Error("Please allow pop-ups to share this itinerary on WhatsApp.");
+      }
+    } catch (err: any) {
+      popup?.close();
+      setShareError(err?.message || "Could not prepare the WhatsApp share link.");
+    } finally {
+      setShareBusy(false);
+    }
   };
 
   // Add photo to a specific itinerary day
