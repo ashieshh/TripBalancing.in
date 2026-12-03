@@ -92,8 +92,25 @@ when tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
 execute function public.rls_auto_enable();
 
 alter table public.trips enable row level security;
-create policy "Trip owner can select" on public.trips
-for select to authenticated using (user_id = (select auth.uid()));
+
+-- Mirror the relevant live trips SELECT policies. In particular, the accepted
+-- buddy policy reads buddy_invitations under the recipient's JWT identity.
+create policy "Users can view own trips" on public.trips
+for select to authenticated
+using (user_id = (select auth.uid()));
+
+create policy "Accepted buddies can view shared trips" on public.trips
+for select to authenticated
+using (
+  exists (
+    select 1
+    from public.buddy_invitations bi
+    where bi.trip_id = trips.id
+      and bi.status = 'accepted'
+      and bi.recipient_email = (auth.jwt() ->> 'email')
+  )
+);
+
 grant select on public.trips to authenticated;
 
 \ir ../STEP7_BUDDY_SECURITY.sql
@@ -146,7 +163,9 @@ insert into auth.users(id, email)
 values ('00000000-0000-4000-8000-000000000002', 'buddy@example.test');
 
 insert into public.trips(id, user_id)
-values ('trip-owned-by-user-1', '00000000-0000-4000-8000-000000000001');
+values
+  ('trip-owned-by-user-1', '00000000-0000-4000-8000-000000000001'),
+  ('trip-owned-by-user-2', '00000000-0000-4000-8000-000000000002');
 
 -- Owner can create a pending invitation only for a trip they own.
 set role authenticated;
@@ -165,6 +184,19 @@ begin
 end $$;
 reset role;
 
+-- A sender cannot create an invitation for another user's trip.
+do $
+begin
+  begin
+    insert into public.buddy_invitations(id, trip_id, sender_email, recipient_email, access_type, status)
+    values ('invite-forbidden', 'trip-owned-by-user-2', 'owner@example.test', 'someone@example.test', 'read', 'pending');
+    raise exception 'owner created an invitation for a trip they do not own';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
+reset role;
+
 -- Recipient can respond once, but cannot respond again after the pending state ends.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false);
@@ -176,13 +208,29 @@ begin
   get diagnostics affected = row_count;
   if affected <> 1 then raise exception 'recipient could not accept a pending invitation (affected rows: %)', affected; end if;
 end $$;
-do $$
+do $
 declare affected integer;
 begin
   update public.buddy_invitations set status = 'declined' where id = 'invite-1';
   get diagnostics affected = row_count;
   if affected <> 0 then raise exception 'recipient changed an already-answered invitation'; end if;
-end $$;
+end $;
+
+-- The real trips SELECT policy must now expose the accepted shared trip to
+-- this recipient, while keeping unrelated trips hidden.
+do $
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.trips where id = 'trip-owned-by-user-1';
+  if visible_count <> 1 then
+    raise exception 'accepted recipient could not read the shared trip (visible rows: %)', visible_count;
+  end if;
+
+  select count(*) into visible_count from public.trips where id = 'trip-owned-by-user-2';
+  if visible_count <> 0 then
+    raise exception 'recipient could read a trip they were not invited to';
+  end if;
+end $;
 
 -- Column-level grants must prevent changing protected invitation fields.
 do $$
