@@ -8,6 +8,7 @@ const buddy = fs.readFileSync('src/components/BuddyInviteModal.tsx', 'utf8');
 const admin = fs.readFileSync('src/components/AdminDashboard.tsx', 'utf8');
 const shareSql = fs.readFileSync('STEP6_PUBLIC_SHARE_LINKS.sql', 'utf8');
 const itineraryView = fs.readFileSync('src/components/ItineraryView.tsx', 'utf8');
+const pdf = fs.readFileSync('src/utils/pdfGenerator.ts', 'utf8');
 
 const tests = [
   ['itinerary endpoint authenticated', /app\.post\("\/api\/generate-itinerary", verifyUserAuth/.test(server)],
@@ -52,6 +53,7 @@ const tests = [
   ['public share view does not use authenticated trip read', !/db\.getTrip\(shareId\)/.test(app)],
   ['owners can revoke active share links', /app\.delete\("\/api\/trips\/:tripId\/share", verifyUserAuth/.test(server) && /handleRevokeShareLinks/.test(itineraryView)],
   ['unsaved trips cannot create public share links', /Save this trip before creating a public share link/.test(itineraryView)],
+  ['public share QR tokens are generated locally', /QRCode\.toDataURL\(safeCompanionUrl/.test(pdf) && !/loadImgUrlBase64\(buildQrImageUrl\(safeCompanionUrl\)\)/.test(pdf)],
 ];
 
 let failed = 0;
