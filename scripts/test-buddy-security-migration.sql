@@ -169,8 +169,14 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000002","email":"buddy@example.test"}', false);
-update public.buddy_invitations set status = 'accepted' where id = 'invite-1';
-do $$
+do $
+declare affected integer;
+begin
+  update public.buddy_invitations set status = 'accepted' where id = 'invite-1';
+  get diagnostics affected = row_count;
+  if affected <> 1 then raise exception 'recipient could not accept a pending invitation (affected rows: %)', affected; end if;
+end $;
+do $
 declare affected integer;
 begin
   update public.buddy_invitations set status = 'declined' where id = 'invite-1';
