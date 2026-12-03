@@ -319,6 +319,13 @@ export default function ItineraryView({
   const [shareExpiresAt, setShareExpiresAt] = useState("");
   const [isExportingPDF, setIsExportingPDF] = useState(false);
 
+  useEffect(() => {
+    setShareLink("");
+    setShareExpiresAt("");
+    setShareError("");
+    setIsCopied(false);
+  }, [tripId]);
+
   // AI Travel Assistant chat widget states
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
