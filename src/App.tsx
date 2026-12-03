@@ -332,7 +332,6 @@ export default function App() {
   // Share mode state
   const [isSharedMode, setIsSharedMode] = useState(false);
   const [sharedItinerary, setSharedItinerary] = useState<Itinerary | null>(null);
-  const [sharedTripId, setSharedTripId] = useState<string | null>(null);
   const [shareLoading, setShareLoading] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
 
@@ -366,7 +365,6 @@ export default function App() {
           throw new Error("The shared itinerary is invalid or no longer available.");
         }
         setSharedItinerary(result.itinerary);
-        setSharedTripId(null);
       } catch (err: any) {
         console.error("Failed to load shared trip:", err);
         setShareError(err?.message || "Could not retrieve the shared trip. It may have been revoked or expired.");
