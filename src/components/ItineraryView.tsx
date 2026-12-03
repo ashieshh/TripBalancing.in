@@ -796,7 +796,16 @@ export default function ItineraryView({
     try {
       setIsExportingPDF(true);
       const { exportPremiumTravelPDF } = await import("../utils/pdfGenerator");
-      await exportPremiumTravelPDF(itinerary, packingChecks, headerWeather, getShareLink());
+      let publicShareUrl = "";
+      if (tripId && !isReadOnly) {
+        try {
+          publicShareUrl = await createOrGetPublicShareLink();
+        } catch (shareErr) {
+          console.warn("PDF export will continue without a public share link:", shareErr);
+          setShareError(shareErr instanceof Error ? shareErr.message : "A public share link could not be created.");
+        }
+      }
+      await exportPremiumTravelPDF(itinerary, packingChecks, headerWeather, publicShareUrl);
     } catch (err) {
       console.error("Failed to export premium travel PDF:", err);
     } finally {
