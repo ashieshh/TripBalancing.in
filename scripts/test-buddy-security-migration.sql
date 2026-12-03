@@ -96,8 +96,8 @@ alter table public.trips enable row level security;
 -- Mirror the relevant live trips SELECT policies. In particular, the accepted
 -- buddy policy reads buddy_invitations under the recipient's JWT identity.
 create policy "Users can view own trips" on public.trips
-for select to authenticated
-using (user_id = (select auth.uid()));
+for select to public
+using (auth.uid() = user_id);
 
 create policy "Accepted buddies can view shared trips" on public.trips
 for select to authenticated
@@ -107,7 +107,20 @@ using (
     from public.buddy_invitations bi
     where bi.trip_id = trips.id
       and bi.status = 'accepted'
-      and bi.recipient_email = (auth.jwt() ->> 'email')
+      and lower(bi.recipient_email) = lower(coalesce((auth.jwt() ->> 'email'), ''))
+  )
+);
+
+create policy trips_select on public.trips
+for select to authenticated
+using (
+  (auth.uid()::text = user_id::text)
+  or exists (
+    select 1
+    from public.buddy_invitations
+    where buddy_invitations.trip_id = trips.id
+      and buddy_invitations.recipient_email = (auth.jwt() ->> 'email')
+      and buddy_invitations.status = 'accepted'
   )
 );
 
