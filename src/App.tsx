@@ -341,49 +341,37 @@ export default function App() {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [sharedItinerary]);
 
-  // Check for shared URL parameters on mount
+  // Public links contain a random bearer token, never a database trip ID or itinerary payload.
   useEffect(() => {
     async function checkShareLink() {
       const params = new URLSearchParams(window.location.search);
-      const shareId = params.get("share");
-      const shareData = params.get("shareData");
+      const shareToken = params.get("share");
+      if (!shareToken) return;
 
-      if (shareId) {
-        setIsSharedMode(true);
-        setShareLoading(true);
-        setShareError(null);
-        try {
-          const trip = await db.getTrip(shareId);
-          if (trip) {
-            setSharedItinerary(trip.itinerary);
-            setSharedTripId(trip.id);
-          } else {
-            setShareError("Shared trip itinerary not found.");
-          }
-        } catch (err) {
-          console.error("Failed to load shared trip:", err);
-          setShareError("Could not retrieve the shared trip. It may have been deleted or the database is unavailable.");
-        } finally {
-          setShareLoading(false);
+      setIsSharedMode(true);
+      setShareLoading(true);
+      setShareError(null);
+      // Remove the bearer token from the visible URL/history immediately.
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      try {
+        const response = await fetch("/api/public/trips/view", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ token: shareToken })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result?.error || "This public trip link is invalid or has expired.");
+        if (!result?.itinerary || typeof result.itinerary !== "object" || !result.itinerary.destination) {
+          throw new Error("The shared itinerary is invalid or no longer available.");
         }
-      } else if (shareData) {
-        setIsSharedMode(true);
-        setShareLoading(true);
-        setShareError(null);
-        try {
-          const decoded = atob(shareData);
-          const parsed = JSON.parse(decoded);
-          if (parsed && typeof parsed === "object" && parsed.destination) {
-            setSharedItinerary(parsed);
-          } else {
-            setShareError("Invalid shared itinerary format.");
-          }
-        } catch (err) {
-          console.error("Failed to parse shared data:", err);
-          setShareError("The shared itinerary link is corrupted or invalid.");
-        } finally {
-          setShareLoading(false);
-        }
+        setSharedItinerary(result.itinerary);
+        setSharedTripId(null);
+      } catch (err: any) {
+        console.error("Failed to load shared trip:", err);
+        setShareError(err?.message || "Could not retrieve the shared trip. It may have been revoked or expired.");
+      } finally {
+        setShareLoading(false);
       }
     }
     checkShareLink();
@@ -841,7 +829,7 @@ export default function App() {
             <ItineraryView 
               itinerary={sharedItinerary} 
               isReadOnly={true}
-              tripId={sharedTripId || undefined}
+              tripId={undefined}
             />
           )}
         </main>
