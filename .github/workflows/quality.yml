@@ -15,6 +15,31 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Report dependency audit findings
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('/tmp/npm-audit.json', 'utf8'));
+          const vulnerabilities = report.vulnerabilities || {};
+          const counts = report.metadata?.vulnerabilities || {};
+          console.log('Dependency audit totals:', JSON.stringify(counts));
+          for (const [name, item] of Object.entries(vulnerabilities)) {
+            const via = (item.via || []).filter(v => typeof v === 'object').map(v => ({
+              title: v.title,
+              url: v.url,
+              range: v.range
+            }));
+            console.log(JSON.stringify({
+              package: name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable,
+              advisories: via
+            }));
+          }
+          NODE
       - run: npm run test:quality
       - run: npm run lint
       - run: npx vite build
