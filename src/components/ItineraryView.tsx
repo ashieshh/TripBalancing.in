@@ -2505,7 +2505,7 @@ export default function ItineraryView({
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-semibold">
-              Share this itinerary with friends and family! They can view the day-by-day map, daily photo gallery, transit guide, and budget charts using this read-only link.
+              Create a secure read-only link for friends and family. Links expire after 30 days, and you can revoke every active link at any time. Save the trip first if it has not been saved yet.
             </p>
 
             <div className="space-y-2">
@@ -2519,8 +2519,9 @@ export default function ItineraryView({
                 />
                 <button
                   type="button"
-                  onClick={() => handleCopyShareLink()}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold cursor-pointer transition-all flex-shrink-0"
+                  onClick={handleCopyShareLink}
+                  disabled={shareBusy || !tripId}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold cursor-pointer transition-all flex-shrink-0"
                 >
                   {isCopied ? (
                     <>
@@ -2530,11 +2531,27 @@ export default function ItineraryView({
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Copy</span>
+                      <span>{shareBusy ? "Working..." : shareLink ? "Copy" : "Create & Copy"}</span>
                     </>
                   )}
                 </button>
               </div>
+              {shareError && (
+                <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">{shareError}</p>
+              )}
+              {shareExpiresAt && (
+                <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>Secure link expires {new Date(shareExpiresAt).toLocaleDateString()}.</span>
+                  <button
+                    type="button"
+                    onClick={handleRevokeShareLinks}
+                    disabled={shareBusy}
+                    className="font-bold underline text-rose-600 dark:text-rose-400 disabled:opacity-50"
+                  >
+                    Revoke all links
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* WhatsApp Share Option */}
@@ -2542,12 +2559,8 @@ export default function ItineraryView({
               <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Direct Share</label>
               <button
                 type="button"
-                onClick={() => {
-                  const dest = itinerary.destination || "our trip";
-                  const link = getShareLink();
-                  const text = `Hey! Check out our amazing travel itinerary for *${dest}* on TripBalancing! 🌍✈️ Check the day-by-day plan, budget breakdown, and recommended attractions here:\n\n${link}`;
-                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank");
-                }}
+                onClick={handleShareOnWhatsApp}
+                disabled={shareBusy || !tripId}
                 className="w-full py-3 bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs font-black rounded-2xl cursor-pointer transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-1.5"
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
