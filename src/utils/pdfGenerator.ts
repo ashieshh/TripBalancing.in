@@ -1947,11 +1947,13 @@ export const exportPremiumTravelPDF = async (
   }
   const safeCompanionUrl = /^https?:\/\//i.test(String(companionUrl || ""))
     ? String(companionUrl)
-    : "https://tripbalancing.in";
-  // Unsaved shareData URLs can contain the full itinerary and exceed practical
-  // QR capacity. Keep the hyperlink, but ask the customer to save the trip first.
+    : "";
+  // Public companion QR codes are generated only from a server-issued token.
+  // Unsaved trips do not embed itinerary data or a placeholder homepage URL.
   const companionQrTooLong = safeCompanionUrl.length > 1600;
-  const companionQr = companionQrTooLong ? null : await loadImgUrlBase64(buildQrImageUrl(safeCompanionUrl));
+  const companionQr = !safeCompanionUrl || companionQrTooLong
+    ? null
+    : await loadImgUrlBase64(buildQrImageUrl(safeCompanionUrl));
 
   // ==========================================
   // PAGE 4+: CHRONOLOGICAL ITINERARY (Vertical Timeline)
@@ -3169,16 +3171,23 @@ export const exportPremiumTravelPDF = async (
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     doc.setTextColor(180, 83, 9);
-    doc.text(companionQrTooLong ? "Save this trip for a compact QR" : "QR unavailable — use the link below", marginX + 90, qry + qrSize / 2, { align: "center" });
+    const companionFallbackText = companionQrTooLong
+      ? "Save this trip for a compact QR"
+      : safeCompanionUrl
+        ? "QR unavailable — use the link below"
+        : "Save trip and create a secure share link";
+    doc.text(companionFallbackText, marginX + 90, qry + qrSize / 2, { align: "center" });
   }
   // Keep a clickable companion link even if the external QR image service is
   // unavailable. Never draw a decorative, non-scannable QR substitute.
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.5);
   doc.setTextColor(20, 184, 166);
-  const companionLabel = safeCompanionUrl.length > 64 ? `${safeCompanionUrl.slice(0, 61)}...` : safeCompanionUrl;
+  const companionLabel = safeCompanionUrl
+    ? (safeCompanionUrl.length > 64 ? `${safeCompanionUrl.slice(0, 61)}...` : safeCompanionUrl)
+    : "Create a secure public link from Share Trip after saving.";
   doc.text(companionLabel, marginX + 90, qry + qrSize + 5, { align: "center" });
-  doc.link(marginX + 12, qry + qrSize + 1, 156, 7, { url: safeCompanionUrl });
+  if (safeCompanionUrl) doc.link(marginX + 12, qry + qrSize + 1, 156, 7, { url: safeCompanionUrl });
 
   doc.setDrawColor(30, 41, 59);
   doc.setLineWidth(0.4);
