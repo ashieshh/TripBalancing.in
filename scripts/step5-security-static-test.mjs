@@ -48,6 +48,7 @@ const tests = [
   ['public share reads confirm original trip owner', /\.eq\("user_id", share\.owner_user_id\)/.test(server)],
   ['public share strips private itinerary fields', /privateNote[\s\S]*?loggedExpenses[\s\S]*?packingChecks/.test(server) && /sanitizePublicTripItinerary\(trip\.itinerary\)/.test(server)],
   ['share table is inaccessible to browser roles', /revoke all on public\.trip_share_links from public, anon, authenticated/i.test(shareSql) && /grant all on public\.trip_share_links to service_role/i.test(shareSql)],
+  ['share migration owner ID references authenticated users', /owner_user_id\s+uuid\s+not null\s+references\s+auth\.users\(id\)/i.test(shareSql)],
   ['share API never publishes raw database trip IDs', !/\?share=\$\{tripId\}|\?shareData=/.test(itineraryView) && /\?share=\$\{encodeURIComponent\(result\.token\)\}/.test(itineraryView)],
   ['public share view uses POST body and no-store cache', /fetch\("\/api\/public\/trips\/view"[\s\S]*?method: "POST"[\s\S]*?cache: "no-store"/.test(app)],
   ['public share view does not use authenticated trip read', !/db\.getTrip\(shareId\)/.test(app)],
