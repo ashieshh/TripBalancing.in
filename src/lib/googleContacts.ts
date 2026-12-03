@@ -1,5 +1,5 @@
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User, signOut } from "firebase/auth";
+import { initializeApp, getApps, getApp } from "@firebase/app";
+import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User, signOut } from "@firebase/auth";
 import firebaseConfig from "../../firebase-applet-config.json";
 
 export interface GoogleContact {
