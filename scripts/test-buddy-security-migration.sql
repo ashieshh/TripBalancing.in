@@ -220,8 +220,11 @@ begin
     raise exception 'authenticated unexpectedly has DELETE privilege';
   end if;
 
-  if not has_table_privilege('authenticated', 'public.buddy_invitations', 'UPDATE') then
-    raise exception 'authenticated must retain status update privilege';
+  if not has_column_privilege('authenticated', 'public.buddy_invitations', 'status', 'UPDATE') then
+    raise exception 'authenticated must retain status column update privilege';
+  end if;
+  if has_column_privilege('authenticated', 'public.buddy_invitations', 'recipient_email', 'UPDATE') then
+    raise exception 'authenticated unexpectedly has recipient_email update privilege';
   end if;
 end $$;
 
