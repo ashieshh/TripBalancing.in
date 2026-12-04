@@ -1192,7 +1192,7 @@ async function getAccountPricingRegion(userId: string): Promise<PricingRegion | 
   }
   // India is the only INR region. Missing, malformed or non-India country data
   // defaults to USD so a country selection is never required to start checkout.
-  if (data?.country_code === 'IN' || data?.pricing_region === 'IN') return 'IN';
+  if (data?.country_code === 'IN') return 'IN';
   return 'INTL';
 }
 
