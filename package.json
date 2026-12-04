@@ -14,7 +14,8 @@
     "test:seo": "node scripts/test-seo.mjs",
     "test:security": "node scripts/step5-security-static-test.mjs",
     "test:attraction-calendar": "node --import tsx scripts/test-attraction-calendar.mjs",
-    "test:quality": "npm run test:variants && npm run test:scenarios && npm run test:seo && npm run test:security && npm run test:attraction-calendar",
+    "test:pdf-report": "node scripts/test-pdf-report-safety.mjs",
+    "test:quality": "npm run test:variants && npm run test:scenarios && npm run test:seo && npm run test:security && npm run test:attraction-calendar && npm run test:pdf-report",
     "prebuild": "tsx scripts/build-agoda-city-index.ts && node scripts/generate-seo-pages.mjs"
   },
   "dependencies": {
