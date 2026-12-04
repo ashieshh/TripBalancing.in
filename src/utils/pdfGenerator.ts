@@ -1937,7 +1937,7 @@ export const exportPremiumTravelPDF = async (
       qrCodes[day.dayNumber] = dirUrl ? await loadImgUrlBase64(buildQrImageUrl(dirUrl)) : null;
     }));
   }
-  const safeCompanionUrl = /^https?:\/\//i.test(String(companionUrl || ""))
+  const safeCompanionUrl = /^https:\/\//i.test(String(companionUrl || ""))
     ? String(companionUrl)
     : "";
   // Public companion QR codes are generated only from a server-issued token.
@@ -2046,7 +2046,14 @@ export const exportPremiumTravelPDF = async (
       drawPremiumCard(doc, marginX, y, 180, 10, 1.5, 1.5, [13, 148, 136], [240, 253, 250]);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(13, 148, 136);
-      const dayHeading=fitSingleLineText(doc,`DAY ${day.dayNumber}: ${day.theme.toUpperCase()}`,170,10.5,7);
+      const dayActivityText = (day.activities || []).map((activity:any) => `${activity?.title || ""} ${activity?.description || ""}`).join(" ");
+      const hasAirportDeparture = /airport|flight|departure transfer|leave for the airport/i.test(dayActivityText);
+      const correctedDayTheme = hasAirportDeparture
+        ? "Departure & Airport Transfer"
+        : /departure/i.test(String(day.theme || ""))
+          ? "Transfer & Final Stay"
+          : String(day.theme || "Travel Day");
+      const dayHeading=fitSingleLineText(doc,`DAY ${day.dayNumber}: ${correctedDayTheme.toUpperCase()}`,170,10.5,7);
       doc.text(dayHeading.text, marginX + 5, y + 6.8);
       y += 13;
 
@@ -2460,9 +2467,13 @@ export const exportPremiumTravelPDF = async (
   const startMs = itinerary.startDate ? new Date(`${itinerary.startDate}T00:00:00`).getTime() : NaN;
   const endMs = itinerary.endDate ? new Date(`${itinerary.endDate}T00:00:00`).getTime() : NaN;
   const hotelNights = Number.isFinite(startMs) && Number.isFinite(endMs) ? Math.max(0, Math.round((endMs - startMs) / 86400000)) : 0;
-  const nightlyAllowance = hotelNights > 0 ? Math.round(accommodationAllowance / hotelNights) : 0;
+  // Keep the room/night figure mathematically tied to the trip total.
+  // Rounding each intermediate amount to whole currency units caused the
+  // displayed room rate multiplied by rooms and nights to disagree with total.
+  const nightlyAllowance = hotelNights > 0 ? accommodationAllowance / hotelNights : 0;
   const hotelRooms = Math.max(1, Number((itinerary as any).budgetHotelRooms) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2));
-  const perRoomNightAllowance = hotelRooms > 0 ? Math.round(nightlyAllowance / hotelRooms) : nightlyAllowance;
+  const perRoomNightAllowance = hotelRooms > 0 ? nightlyAllowance / hotelRooms : nightlyAllowance;
+  const formatAllowance = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (nightlyAllowance > 0) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
@@ -2471,7 +2482,7 @@ export const exportPremiumTravelPDF = async (
     const selectedHotelText = (itinerary as any).budgetHotelName
       ? ` Budgeted stay: ${(itinerary as any).budgetHotelName}.`
       : "";
-    const allowanceText = `Trip accommodation allowance: ${currencySym}${nightlyAllowance.toLocaleString()} total per night across ${hotelRooms} room${hotelRooms === 1 ? "" : "s"} (${currencySym}${perRoomNightAllowance.toLocaleString()} per room/night; ${hotelNights} night${hotelNights === 1 ? "" : "s"}; estimated trip total ${currencySym}${accommodationAllowance.toLocaleString()}).${selectedHotelText} ${hasAgodaRates ? "Agoda rates are per room/night; confirm room type, taxes, availability and cancellation terms before booking." : "Room count assumes up to two travelers per room; recommendations are planning estimates, not a forced tier."}`;
+    const allowanceText = `Trip accommodation allowance: ${currencySym}${formatAllowance(nightlyAllowance)} total per night across ${hotelRooms} room${hotelRooms === 1 ? "" : "s"} (${currencySym}${formatAllowance(perRoomNightAllowance)} per room/night; ${hotelNights} night${hotelNights === 1 ? "" : "s"}; estimated trip total ${currencySym}${formatAllowance(accommodationAllowance)}).${selectedHotelText} ${hasAgodaRates ? "Agoda rates are per room/night; confirm room type, taxes, availability and cancellation terms before booking." : "Room count assumes up to two travelers per room; recommendations are planning estimates, not a forced tier."}`;
     const allowanceLines = doc.splitTextToSize(allowanceText, 180);
     doc.text(allowanceLines, marginX, y);
     y += allowanceLines.length * 3.4 + 4;
@@ -3180,26 +3191,33 @@ export const exportPremiumTravelPDF = async (
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(qrx - 3, qry - 3, qrSize + 6, qrSize + 6, 2.5, 2.5, "F");
 
+  const drawCompanionQrFallback = (message: string) => {
+    // Never leave a silent white QR placeholder: show a legible explanation
+    // inside the reserved QR area when no valid saved-trip QR can be embedded.
+    doc.setFillColor(255, 251, 235);
+    doc.setDrawColor(245, 158, 11);
+    doc.roundedRect(qrx + 4, qry + 15, qrSize - 8, 34, 2, 2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(146, 64, 14);
+    const lines = doc.splitTextToSize(message, qrSize - 14);
+    doc.text(lines, marginX + 90, qry + 32 - ((lines.length - 1) * 2), { align: "center" });
+  };
+
   if (companionQr) {
     try {
       doc.addImage(companionQr, "PNG", qrx, qry, qrSize, qrSize);
       doc.link(qrx, qry, qrSize, qrSize, { url: safeCompanionUrl });
     } catch (e) {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(180, 83, 9);
-      doc.text("QR unavailable", marginX + 90, qry + qrSize / 2, { align: "center" });
+      drawCompanionQrFallback("QR unavailable — open the secure trip link below");
     }
   } else {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(180, 83, 9);
     const companionFallbackText = companionQrTooLong
       ? "Save this trip for a compact QR"
       : safeCompanionUrl
         ? "QR unavailable — use the link below"
         : "Save trip and create a secure share link";
-    doc.text(companionFallbackText, marginX + 90, qry + qrSize / 2, { align: "center" });
+    drawCompanionQrFallback(companionFallbackText);
   }
   // Keep a clickable companion link even if the external QR image service is
   // unavailable. Never draw a decorative, non-scannable QR substitute.
