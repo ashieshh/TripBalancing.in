@@ -29,7 +29,6 @@ export default function PremiumUpgradeModal({
   const [step, setStep] = useState<"pricing" | "success">("pricing");
   const [selectedPlan, setSelectedPlan] = useState<"monthly" | "yearly" | "lifetime">("monthly");
   const [currency, setCurrency] = useState<"USD" | "INR">("USD");
-  const [pricingRegion, setPricingRegion] = useState<"IN" | "INTL" | null>(null);
   const [regionLoading, setRegionLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState<string>("");
@@ -64,12 +63,10 @@ export default function PremiumUpgradeModal({
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Unable to load account region.");
         const region = data.countryCode === "IN" || data.currency === "INR" ? "IN" : "INTL";
-        setPricingRegion(region);
         setCurrency(region === "IN" ? "INR" : "USD");
       })
       .catch((err) => {
         console.error("Failed to fetch account pricing region; displaying USD default:", err);
-        setPricingRegion("INTL");
         setCurrency("USD");
       })
       .finally(() => setRegionLoading(false));
