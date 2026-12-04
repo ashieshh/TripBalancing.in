@@ -323,6 +323,8 @@ export const db = {
   isConfigured: isRealSupabaseConfigured,
 
   async signUp(email: string, password?: string, fullName?: string, countryCode?: string) {
+    const suppliedCountryCode = String(countryCode || "").trim().toUpperCase();
+    const normalizedCountryCode = /^[A-Z]{2}$/.test(suppliedCountryCode) ? suppliedCountryCode : null;
     if (isRealSupabaseConfigured && supabase) {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -330,8 +332,8 @@ export const db = {
         options: {
           data: {
             full_name: fullName,
-            country_code: countryCode || null,
-            pricing_region: countryCode === 'IN' ? 'IN' : countryCode ? 'INTL' : null,
+            country_code: normalizedCountryCode,
+            pricing_region: normalizedCountryCode === 'IN' ? 'IN' : 'INTL',
           }
         }
       });
