@@ -3,14 +3,15 @@ import { findKnownAttractionClosureConflicts } from "../src/utils/attractionCale
 
 const itinerary = {
   destination: "Rome, Lazio, Italy",
+  startDate: "2027-01-01",
   days: [
-    { date: "2027-01-01", activities: [
+    { dayNumber: 1, activities: [
       { title: "Visit Vatican Museums and Sistine Chapel" },
       { title: "Colosseum and Roman Forum" },
       { title: "Galleria Borghese" },
     ] },
-    { date: "2027-01-02", activities: [{ title: "Vatican Museums" }] },
-    { date: "2027-01-04", activities: [{ title: "Galleria Borghese" }] },
+    { dayNumber: 2, activities: [{ title: "Vatican Museums" }] },
+    { dayNumber: 4, activities: [{ title: "Galleria Borghese" }] },
   ],
 };
 const conflicts = findKnownAttractionClosureConflicts(itinerary);
