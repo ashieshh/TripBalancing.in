@@ -11,7 +11,7 @@ insert into public.user_profiles(id,email) values
 
 \ir ../STEP9_RAZORPAY_WEBHOOK.sql
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_class c
