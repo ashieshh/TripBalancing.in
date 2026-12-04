@@ -398,8 +398,12 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
         isAiBudgetPlanner: recommendBudget,
       });
       return;
-    } catch {
-      setError("We could not verify the locations right now. Please try again.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "FxRateUnavailableError") {
+        setError("Live exchange rates for this currency are not available yet. Please retry when the currency rates have loaded.");
+      } else {
+        setError("We could not verify the locations right now. Please try again.");
+      }
       return;
     }
 

@@ -73,10 +73,23 @@ export const setLiveUsdRates = (rates?: Record<string, unknown> | null): void =>
   if (cleaned.USD && cleaned.INR) LIVE_USD_RATES = { ...LIVE_USD_RATES, ...cleaned };
 };
 
+export class FxRateUnavailableError extends Error {
+  readonly code = "FX_RATE_UNAVAILABLE";
+
+  constructor(from: string, to: string) {
+    super(`A verified exchange rate from ${from.toUpperCase()} to ${to.toUpperCase()} is not available yet.`);
+    this.name = "FxRateUnavailableError";
+  }
+};
+
 export const getLiveCrossRate = (from: string, to: string): number => {
-  const fromRate = LIVE_USD_RATES[from.toUpperCase()];
-  const toRate = LIVE_USD_RATES[to.toUpperCase()];
-  if (!fromRate || !toRate) return 1;
+  const fromCode = from.toUpperCase();
+  const toCode = to.toUpperCase();
+  const fromRate = LIVE_USD_RATES[fromCode];
+  const toRate = LIVE_USD_RATES[toCode];
+  if (!Number.isFinite(fromRate) || fromRate <= 0 || !Number.isFinite(toRate) || toRate <= 0) {
+    throw new FxRateUnavailableError(fromCode, toCode);
+  }
   return toRate / fromRate;
 };
 

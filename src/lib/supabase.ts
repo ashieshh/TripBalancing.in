@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { Itinerary, TripRecord, TravelStyle, BuddyInvitation, UserProfile } from "../types";
+import { attachLegacyTripId, ensureLegacyTripIds, getUnmigratedLegacyTrips } from "../utils/legacyTripMigration";
 
 const supabaseUrl = String((import.meta as any).env.VITE_SUPABASE_URL || "").trim();
 const supabaseAnonKey = String((import.meta as any).env.VITE_SUPABASE_ANON_KEY || "").trim();
@@ -527,32 +528,37 @@ export const db = {
             const localTripsStr = localStorage.getItem("tripbalancing_mock_trips");
             if (localTripsStr) {
               const localTrips: TripRecord[] = JSON.parse(localTripsStr);
-              const userLocalTrips = localTrips.filter(t => t.userId === userId);
+              // Give pre-ID legacy records a durable identity before the first write.
+              // Persist the IDs immediately so an interrupted migration can safely retry.
+              const normalized = ensureLegacyTripIds(localTrips, () => crypto.randomUUID());
+              if (normalized.changed) {
+                localStorage.setItem("tripbalancing_mock_trips", JSON.stringify(normalized.trips));
+              }
+              const userLocalTrips = normalized.trips.filter(t => t.userId === userId);
               if (userLocalTrips.length > 0) {
                 const { data: existingTrips, error: existingTripsError } = await supabase
                   .from('trips')
-                  .select('id, destination, start_date')
+                  .select('id, itinerary')
                   .eq('user_id', userId);
                 if (existingTripsError) throw existingTripsError;
 
-                const existingSet = new Set((existingTrips || []).map(t => `${t.destination}_${t.start_date}`));
+                // Destination + start date is not a unique key: travelers may create
+                // separate trips to the same place on the same day. Track source IDs
+                // inside the JSON itinerary so retries skip only the exact imported trip.
+                const pendingTrips = getUnmigratedLegacyTrips(userLocalTrips, existingTrips || []);
 
-                for (const trip of userLocalTrips) {
-                  const key = `${trip.destination}_${trip.startDate}`;
-                  if (!existingSet.has(key)) {
-                    const { error: insertError } = await supabase.from('trips').insert([{
-                      user_id: userId,
-                      destination: trip.destination,
-                      start_date: trip.startDate,
-                      end_date: trip.endDate,
-                      budget_amount: trip.budgetAmount,
-                      travelers: trip.travelers,
-                      travel_style: trip.travelStyle,
-                      itinerary: trip.itinerary
-                    }]);
-                    if (insertError) throw insertError;
-                    existingSet.add(key);
-                  }
+                for (const trip of pendingTrips) {
+                  const { error: insertError } = await supabase.from('trips').insert([{
+                    user_id: userId,
+                    destination: trip.destination,
+                    start_date: trip.startDate,
+                    end_date: trip.endDate,
+                    budget_amount: trip.budgetAmount,
+                    travelers: trip.travelers,
+                    travel_style: trip.travelStyle,
+                    itinerary: attachLegacyTripId(trip.itinerary, trip.id)
+                  }]);
+                  if (insertError) throw insertError;
                 }
               }
             }
