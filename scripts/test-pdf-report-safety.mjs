@@ -36,6 +36,9 @@ assert.match(pdf, /"Transfer & Final Stay"/);
 // message when a saved public-share URL or QR image is unavailable.
 assert.match(pdf, /QRCode\.toDataURL\(safeCompanionUrl/);
 assert.match(pdf, /QR unavailable/);
+assert.match(pdf, /drawCompanionQrFallback/);
+assert.match(pdf, /roundedRect\(qrx \+ 4, qry \+ 15/);
+assert.match(pdf, /\^https:/);
 assert.match(pdf, /Create a secure public link from Share Trip after saving/);
 
 console.log("Premium PDF report safety contract checks passed.");
