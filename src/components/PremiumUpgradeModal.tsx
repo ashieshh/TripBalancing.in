@@ -296,9 +296,6 @@ export default function PremiumUpgradeModal({
 
               {/* Pricing is resolved automatically from the country saved at signup.
                   Do not ask for country again on the Premium/payment page. */}
-              {!regionLoading && pricingRegion === "INTL" && !currency && (
-                <div className="text-xs text-slate-500">USD pricing applies when your country is not specified.</div>
-              )}
 
               {/* Pricing Cards Comparison */}
               <div className="space-y-4">
