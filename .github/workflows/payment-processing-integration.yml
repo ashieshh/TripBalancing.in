@@ -5,6 +5,8 @@ on:
     paths:
       - "server.ts"
       - "STEP8_PAYMENT_PROCESSING.sql"
+      - "STEP9_RAZORPAY_WEBHOOK.sql"
+      - "scripts/test-razorpay-webhook-migration.sql"
       - "scripts/test-payment-processing-migration.sql"
       - "scripts/test-payment-processing-static.mjs"
       - ".github/workflows/payment-processing-integration.yml"
@@ -13,6 +15,8 @@ on:
     paths:
       - "server.ts"
       - "STEP8_PAYMENT_PROCESSING.sql"
+      - "STEP9_RAZORPAY_WEBHOOK.sql"
+      - "scripts/test-razorpay-webhook-migration.sql"
       - "scripts/test-payment-processing-migration.sql"
       - "scripts/test-payment-processing-static.mjs"
       - ".github/workflows/payment-processing-integration.yml"
@@ -46,5 +50,12 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d tripbalancing_test -v ON_ERROR_STOP=1 -f scripts/test-payment-processing-migration.sql
-      - name: Test payment verification fail-closed contract
+      - name: Test webhook event and payment idempotency on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d tripbalancing_test -v ON_ERROR_STOP=1 -f scripts/test-razorpay-webhook-migration.sql
+      - name: Test real Razorpay webhook HMAC signatures
+        run: node scripts/test-razorpay-webhook-signature.mjs
+      - name: Test payment and webhook verification fail-closed contracts
         run: node scripts/test-payment-processing-static.mjs

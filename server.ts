@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import compression from "compression";
 import crypto from "crypto";
+import { verifyRazorpayWebhookSignature } from "./server/razorpayWebhookSignature.mjs";
 import Razorpay from "razorpay";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -219,7 +220,15 @@ async function verifyAdminAuth(req: express.Request, res: express.Response, next
 app.use(compression());
 
 // Body parser
-app.use(express.json());
+app.use(express.json({
+  // Razorpay webhook signatures are calculated over the exact request bytes.
+  // Preserve those bytes before JSON parsing; never re-stringify req.body.
+  verify: (req: express.Request, _res, buffer: Buffer) => {
+    if (req.originalUrl.split("?")[0] === "/api/razorpay/webhook") {
+      (req as any).rawBody = Buffer.from(buffer);
+    }
+  }
+}));
 
 // In-memory caches to optimize speed and avoid redundant API requests
 interface CacheEntry {
@@ -1554,6 +1563,180 @@ const handleVerifyPayment = async (req: express.Request, res: express.Response) 
 
 app.post("/api/verify-payment", verifyPaymentUser, handleVerifyPayment);
 app.post("/api/razorpay/verify-payment", verifyPaymentUser, handleVerifyPayment);
+
+// Razorpay server-to-server webhook. Configure RAZORPAY_WEBHOOK_SECRET in the
+// host's secret manager; it is distinct from the API key secret.
+app.post("/api/razorpay/webhook", async (req: express.Request, res: express.Response) => {
+  try {
+    const webhookSecret = String(process.env.RAZORPAY_WEBHOOK_SECRET || "");
+    const rawBody = (req as any).rawBody as Buffer | undefined;
+    const signature = String(req.headers["x-razorpay-signature"] || "");
+    const eventId = String(req.headers["x-razorpay-event-id"] || "").trim();
+
+    if (!webhookSecret) {
+      console.error("[Razorpay Webhook] RAZORPAY_WEBHOOK_SECRET is not configured.");
+      return res.status(503).json({ received: false, error: "Webhook is not configured." });
+    }
+    if (!Buffer.isBuffer(rawBody) || rawBody.length === 0 ||
+        !/^[a-f0-9]{64}$/i.test(signature) || !eventId || eventId.length > 255) {
+      return res.status(400).json({ received: false, error: "Invalid webhook request." });
+    }
+
+    if (!verifyRazorpayWebhookSignature(rawBody, signature, webhookSecret)) {
+      return res.status(400).json({ received: false, error: "Invalid webhook signature." });
+    }
+
+    let payload: any;
+    try {
+      payload = JSON.parse(rawBody.toString("utf8"));
+    } catch {
+      return res.status(400).json({ received: false, error: "Invalid webhook JSON." });
+    }
+
+    // Only a captured payment can grant an entitlement. Other event types,
+    // including payment.authorized and payment.failed, never activate a plan.
+    const eventType = String(payload?.event || "");
+    if (eventType !== "payment.captured") {
+      return res.status(200).json({ received: true, ignored: true });
+    }
+
+    if (!supabaseAdmin) {
+      return res.status(503).json({ received: false, error: "Payment records are unavailable." });
+    }
+    const paymentEntity = payload?.payload?.payment?.entity;
+    const paymentId = String(paymentEntity?.id || "");
+    const orderId = String(paymentEntity?.order_id || "");
+    if (!paymentId || !orderId) {
+      return res.status(400).json({ received: false, error: "Captured payment payload is incomplete." });
+    }
+
+    const { keyId, keySecret } = getRazorpayKeys();
+    if (!keyId || !keySecret) {
+      return res.status(503).json({ received: false, error: "Payment verification is unavailable." });
+    }
+
+    // Do not trust webhook payload fields alone for granting access. Re-fetch
+    // both records from Razorpay and apply the same checks as checkout verify.
+    const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const [order, payment] = await Promise.all([
+      razorpay.orders.fetch(orderId),
+      razorpay.payments.fetch(paymentId)
+    ]);
+    if (payment.order_id !== orderId ||
+        String(payment.status).toLowerCase() !== "captured" ||
+        String(order.status).toLowerCase() !== "paid") {
+      return res.status(409).json({ received: false, error: "Payment is not confirmed as captured and paid." });
+    }
+
+    const notes = (order.notes || {}) as Record<string, any>;
+    const planType = String(notes.planType || "");
+    const userId = String(notes.userId || "");
+    const userEmail = String(notes.userEmail || "");
+    if (!userId || !userEmail ||
+        (!PLAN_PRICES.INR[planType] && !PLAN_PRICES.USD[planType])) {
+      return res.status(400).json({ received: false, error: "Payment order metadata is invalid." });
+    }
+
+    const currency = String(order.currency || "").toUpperCase();
+    if (!["INR", "USD"].includes(currency) ||
+        String(payment.currency || "").toUpperCase() !== currency) {
+      return res.status(400).json({ received: false, error: "Payment currency mismatch." });
+    }
+    const accountRegion = await getAccountPricingRegion(userId);
+    const accountCurrency = accountRegion === "IN" ? "INR" : accountRegion === "INTL" ? "USD" : null;
+    const expectedAmount = getServerPlanAmount(planType, currency);
+    if (!accountCurrency || currency !== accountCurrency || !expectedAmount ||
+        Number(order.amount) !== expectedAmount ||
+        Number(payment.amount) !== expectedAmount ||
+        Number(order.amount_paid) !== expectedAmount ||
+        Number(order.amount_due) !== 0) {
+      return res.status(400).json({ received: false, error: "Payment amount or account currency mismatch." });
+    }
+
+    const { data: resultData, error: processingError } = await supabaseAdmin.rpc(
+      "process_tripbalancing_razorpay_webhook",
+      {
+        p_event_id: eventId,
+        p_event_type: eventType,
+        p_user_id: userId,
+        p_user_email: userEmail,
+        p_order_id: orderId,
+        p_payment_id: paymentId,
+        p_plan: planType,
+        p_amount: Number(order.amount) / 100,
+        p_currency: currency
+      }
+    );
+    if (processingError) {
+      console.error("[Razorpay Webhook] Atomic reconciliation failed:", processingError.message);
+      return res.status(503).json({ received: false, error: "Payment reconciliation will be retried." });
+    }
+
+    const result = Array.isArray(resultData) ? resultData[0] : resultData;
+    if (!result || typeof result.already_processed !== "boolean" ||
+        typeof result.duplicate_event !== "boolean") {
+      return res.status(503).json({ received: false, error: "Payment reconciliation result was invalid." });
+    }
+    if (!result.already_processed && !result.duplicate_event) {
+      const amountMajor = Number(order.amount) / 100;
+      IN_MEMORY_PAYMENTS.unshift({
+        id: `pay_rec_${paymentId}`,
+        user_id: userId,
+        user_email: userEmail,
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        plan_purchased: planType,
+        amount: amountMajor,
+        currency,
+        payment_status: "captured",
+        is_test_mode: false,
+        created_at: new Date().toISOString()
+      });
+      const newSubscription: SubscriptionRecord = {
+        id: `sub_${paymentId}`,
+        user_id: userId,
+        user_email: userEmail,
+        current_plan: planType,
+        purchase_date: new Date().toISOString(),
+        expiry_date: planType === "monthly"
+          ? new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()
+          : planType === "yearly"
+            ? new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString()
+            : null,
+        remaining_trip_credits: planType === "pay_per_trip" ? (currency === "USD" ? 2 : 1) : 999,
+        status: "active"
+      };
+      const existingIndex = IN_MEMORY_SUBSCRIPTIONS.findIndex(item => item.user_id === userId);
+      if (existingIndex >= 0) IN_MEMORY_SUBSCRIPTIONS[existingIndex] = newSubscription;
+      else IN_MEMORY_SUBSCRIPTIONS.unshift(newSubscription);
+
+      // Send the receipt only after the database transaction has committed.
+      try {
+        const emailData = generatePaymentSuccessEmail({
+          userName: userEmail.split("@")[0],
+          planPurchased: planType,
+          amountPaid: amountMajor,
+          razorpayPaymentId: paymentId,
+          purchaseDate: new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
+        });
+        sendBrevoEmail({ to: userEmail, subject: emailData.subject, html: emailData.html })
+          .catch(err => console.warn("[Email Service] Webhook payment email dispatch error:", err));
+      } catch (mailErr) {
+        console.warn("[Email Service] Webhook payment email could not be prepared:", mailErr);
+      }
+    }
+
+    return res.status(200).json({
+      received: true,
+      alreadyProcessed: result.already_processed,
+      duplicateEvent: result.duplicate_event
+    });
+  } catch (error: any) {
+    console.error("[Razorpay Webhook] Processing failed:", error?.message || error);
+    return res.status(503).json({ received: false, error: "Webhook processing failed; retry delivery." });
+  }
+});
+
 
 // ==============================================================================
 // Admin Dashboard Secure API Routes
