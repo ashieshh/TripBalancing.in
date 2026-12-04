@@ -1,0 +1,50 @@
+name: Payment processing safety integration
+
+on:
+  pull_request:
+    paths:
+      - "server.ts"
+      - "STEP8_PAYMENT_PROCESSING.sql"
+      - "scripts/test-payment-processing-migration.sql"
+      - "scripts/test-payment-processing-static.mjs"
+      - ".github/workflows/payment-processing-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "server.ts"
+      - "STEP8_PAYMENT_PROCESSING.sql"
+      - "scripts/test-payment-processing-migration.sql"
+      - "scripts/test-payment-processing-static.mjs"
+      - ".github/workflows/payment-processing-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  payment-safety:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tripbalancing_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tripbalancing_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Test atomic payment migration on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d tripbalancing_test -v ON_ERROR_STOP=1 -f scripts/test-payment-processing-migration.sql
+      - name: Test payment verification fail-closed contract
+        run: node scripts/test-payment-processing-static.mjs
