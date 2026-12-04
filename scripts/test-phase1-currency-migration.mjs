@@ -67,7 +67,7 @@ assert.equal(new Set(normalized.trips.map((trip) => trip.id)).size, 3);
 const marked = attachLegacyTripId({ destination: "Bali" }, "local-trip-b");
 assert.equal(marked[LEGACY_TRIP_ID_FIELD], "local-trip-b");
 assert.deepEqual(
-  getUnmigratedLegacyTrips(sameDateTrips, [marked]).map((trip) => trip.id),
+  getUnmigratedLegacyTrips(sameDateTrips, [{ itinerary: marked }]).map((trip) => trip.id),
   ["local-trip-a"]
 );
 
