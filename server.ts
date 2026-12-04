@@ -1365,204 +1365,190 @@ app.post("/api/razorpay/create-order", verifyPaymentUser, handleCreateOrder);
 // Verify Razorpay Payment Signature Handler
 const handleVerifyPayment = async (req: express.Request, res: express.Response) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
-
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return res.status(400).json({ 
-        status: "failure", 
-        verified: false, 
-        error: "Missing required payment verification fields (razorpay_order_id, razorpay_payment_id, razorpay_signature)." 
-      });
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+    if (
+      typeof razorpay_order_id !== "string" || !razorpay_order_id.trim() ||
+      typeof razorpay_payment_id !== "string" || !razorpay_payment_id.trim() ||
+      typeof razorpay_signature !== "string" || !/^[a-f0-9]{64}$/i.test(razorpay_signature)
+    ) {
+      return res.status(400).json({ status: "failure", verified: false, error: "Missing or invalid Razorpay payment verification fields." });
     }
 
     const { keyId, keySecret } = getRazorpayKeys();
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
-
     if (!keyId || !keySecret) {
-      return res.status(400).json({ 
-        status: "failure", 
-        verified: false, 
-        error: "Razorpay secret key is not configured on the server." 
-      });
+      return res.status(503).json({ status: "failure", verified: false, error: "Payment verification is temporarily unavailable." });
+    }
+    if (!supabaseAdmin) {
+      return res.status(503).json({ status: "failure", verified: false, error: "Payment records are temporarily unavailable. No plan was activated." });
     }
 
     const hmac = crypto.createHmac("sha256", keySecret);
     hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
-    const generated_signature = hmac.digest("hex");
-
-    const expectedBuffer = Buffer.from(generated_signature, "utf8");
-    const receivedBuffer = Buffer.from(String(razorpay_signature), "utf8");
+    const generatedSignature = hmac.digest("hex");
+    const expectedBuffer = Buffer.from(generatedSignature, "hex");
+    const receivedBuffer = Buffer.from(razorpay_signature, "hex");
     const signatureMatches = expectedBuffer.length === receivedBuffer.length && crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
-
-    if (signatureMatches) {
-      console.log(`[Razorpay API] Signature verified successfully for order: ${razorpay_order_id}`);
-
-      // Fetch the authoritative Razorpay records. Plan, price and ownership must never come from the browser.
-      const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
-      const [order, payment] = await Promise.all([
-        razorpay.orders.fetch(razorpay_order_id),
-        razorpay.payments.fetch(razorpay_payment_id)
-      ]);
-      if (payment.order_id !== razorpay_order_id) {
-        return res.status(400).json({ status: "failure", verified: false, error: "Payment does not belong to this order." });
-      }
-      if (!["captured", "authorized"].includes(String(payment.status))) {
-        return res.status(400).json({ status: "failure", verified: false, error: "Payment has not been successfully authorized." });
-      }
-      const planType = String((order.notes as any)?.planType || "");
-      const orderUserId = String((order.notes as any)?.userId || "");
-      if ((!PLAN_PRICES.INR[planType] && !PLAN_PRICES.USD[planType]) || orderUserId !== paymentUser.id) {
-        return res.status(403).json({ status: "failure", verified: false, error: "Payment order ownership or plan is invalid." });
-      }
-      const orderCurrency = String(order.currency || "INR").toUpperCase();
-      const accountRegion = await getAccountPricingRegion(paymentUser.id);
-      const accountCurrency = accountRegion === 'IN' ? 'INR' : accountRegion === 'INTL' ? 'USD' : null;
-      if (!accountCurrency || orderCurrency !== accountCurrency) {
-        return res.status(403).json({ status: "failure", verified: false, error: "Payment currency does not match the account pricing region." });
-      }
-      const expectedAmount = getServerPlanAmount(planType, orderCurrency);
-      if (!expectedAmount || Number(order.amount) !== expectedAmount || Number(payment.amount) !== Number(order.amount)) {
-        return res.status(400).json({ status: "failure", verified: false, error: "Payment amount does not match the selected plan." });
-      }
-      const user_email = paymentUser.email;
-      const user_id = paymentUser.id;
-      const amountMajor = Number(order.amount) / 100;
-
-      // Idempotency: a verified Razorpay payment can grant entitlement only once.
-      let alreadyProcessed = IN_MEMORY_PAYMENTS.some(p => p.razorpay_payment_id === razorpay_payment_id);
-      if (!alreadyProcessed && supabaseAdmin) {
-        const { data: existingPayment } = await supabaseAdmin
-          .from("payments")
-          .select("razorpay_payment_id")
-          .eq("razorpay_payment_id", razorpay_payment_id)
-          .maybeSingle();
-        alreadyProcessed = !!existingPayment;
-      }
-      if (alreadyProcessed) {
-        return res.json({ status: "success", verified: true, alreadyProcessed: true, planType, currency: orderCurrency, amount: amountMajor, tripsAdded: 0, message: "Payment was already verified." });
-      }
-      {
-        const paymentRec: PaymentRecord = {
-          id: `pay_rec_${Date.now()}`,
-          user_id: user_id,
-          user_email: user_email,
-          razorpay_order_id: razorpay_order_id,
-          razorpay_payment_id: razorpay_payment_id,
-          plan_purchased: planType || "pay_per_trip",
-          amount: amountMajor,
-          currency: orderCurrency,
-          payment_status: "captured",
-          is_test_mode: false,
-          created_at: new Date().toISOString()
-        };
-        IN_MEMORY_PAYMENTS.unshift(paymentRec);
-
-        // Upsert subscription record
-        const existingSubIdx = IN_MEMORY_SUBSCRIPTIONS.findIndex(s => s.user_email === user_email);
-        const newSub: SubscriptionRecord = {
-          id: `sub_${Date.now()}`,
-          user_id: user_id,
-          user_email: user_email,
-          current_plan: planType || "pay_per_trip",
-          purchase_date: new Date().toISOString(),
-          expiry_date: planType === "monthly" ? new Date(Date.now() + 30*24*3600*1000).toISOString() : planType === "yearly" ? new Date(Date.now() + 365*24*3600*1000).toISOString() : null,
-          remaining_trip_credits: planType === "pay_per_trip" ? 2 : 999,
-          status: "active"
-        };
-        if (existingSubIdx !== -1) {
-          IN_MEMORY_SUBSCRIPTIONS[existingSubIdx] = newSub;
-        } else {
-          IN_MEMORY_SUBSCRIPTIONS.unshift(newSub);
-        }
-
-        if (supabaseAdmin) {
-          try {
-            await supabaseAdmin.from("payments").insert([{
-              user_id: user_id || null,
-              user_email: user_email,
-              razorpay_order_id: razorpay_order_id,
-              razorpay_payment_id: razorpay_payment_id,
-              plan_purchased: planType || "pay_per_trip",
-              amount: paymentRec.amount,
-              currency: orderCurrency,
-              payment_status: String(payment.status)
-            }]);
-
-            await supabaseAdmin.from("subscriptions").upsert([{
-              user_id: user_id || null,
-              user_email: user_email,
-              current_plan: planType || "pay_per_trip",
-              purchase_date: new Date().toISOString(),
-              status: "active"
-            }], { onConflict: "user_id" });
-
-            // Entitlement is granted server-side only after verified payment.
-            const profileUpdate: any = {
-              plan: planType,
-              is_premium: planType === "monthly" || planType === "yearly" || planType === "lifetime"
-            };
-            if (planType === "pay_per_trip") {
-              const { data: existingProfile } = await supabaseAdmin
-                .from("user_profiles")
-                .select("paid_trips_balance")
-                .eq("id", user_id)
-                .maybeSingle();
-              const creditsToAdd = orderCurrency === "USD" ? 2 : 1;
-              profileUpdate.paid_trips_balance = Number(existingProfile?.paid_trips_balance || 0) + creditsToAdd;
-            }
-            await supabaseAdmin.from("user_profiles").update(profileUpdate).eq("id", user_id);
-          } catch (e) {
-            console.warn("[Razorpay Verification] Supabase sync warning:", e);
-          }
-        }
-
-        // Trigger Transactional Payment Success Email via Brevo SMTP
-        try {
-          const emailData = generatePaymentSuccessEmail({
-            userName: user_email.split("@")[0],
-            planPurchased: planType || "pay_per_trip",
-            amountPaid: paymentRec.amount,
-            razorpayPaymentId: razorpay_payment_id,
-            purchaseDate: new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
-          });
-          sendBrevoEmail({
-            to: user_email,
-            subject: emailData.subject,
-            html: emailData.html
-          }).catch(err => console.warn("[Email Service] Payment success email dispatch error:", err));
-        } catch (mailErr) {
-          console.warn("[Email Service] Failed building payment success email:", mailErr);
-        }
-      }
-
-      return res.json({ status: "success", verified: true, planType, currency: orderCurrency, amount: amountMajor, tripsAdded: planType === "pay_per_trip" ? (orderCurrency === "USD" ? 2 : 1) : 0, message: "Payment verified successfully" });
-    } else {
-      console.warn(`[Razorpay API] Signature mismatch for order: ${razorpay_order_id}`);
-      
-      // Trigger Transactional Payment Failed Email if email is present
-      const failedEmail = req.body?.user_email;
-      if (failedEmail) {
-        try {
-          const emailData = generatePaymentFailedEmail({
-            userName: failedEmail.split("@")[0],
-            attemptedPlan: req.body?.planType || "TripBalancing Upgrade",
-            orderId: razorpay_order_id
-          });
-          sendBrevoEmail({
-            to: failedEmail,
-            subject: emailData.subject,
-            html: emailData.html
-          }).catch(err => console.warn("[Email Service] Payment failed email dispatch error:", err));
-        } catch (mailErr) {
-          console.warn("[Email Service] Failed building payment failed email:", mailErr);
-        }
-      }
-
+    if (!signatureMatches) {
       return res.status(400).json({ status: "failure", verified: false, error: "Invalid payment signature." });
     }
+
+    // Never activate a plan for an authorization alone. Verify the current
+    // payment and order state directly with Razorpay before committing access.
+    const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+    const [order, payment] = await Promise.all([
+      razorpay.orders.fetch(razorpay_order_id),
+      razorpay.payments.fetch(razorpay_payment_id)
+    ]);
+
+    if (payment.order_id !== razorpay_order_id) {
+      return res.status(400).json({ status: "failure", verified: false, error: "Payment does not belong to this order." });
+    }
+    if (String(payment.status).toLowerCase() !== "captured" || String(order.status).toLowerCase() !== "paid") {
+      return res.status(409).json({
+        status: "pending",
+        verified: false,
+        error: "Payment is not captured yet. Your plan has not been activated. Please retry verification after capture."
+      });
+    }
+
+    const planType = String((order.notes as any)?.planType || "");
+    const orderUserId = String((order.notes as any)?.userId || "");
+    if ((!PLAN_PRICES.INR[planType] && !PLAN_PRICES.USD[planType]) || orderUserId !== paymentUser.id) {
+      return res.status(403).json({ status: "failure", verified: false, error: "Payment order ownership or plan is invalid." });
+    }
+
+    const orderCurrency = String(order.currency || "").toUpperCase();
+    if (!["INR", "USD"].includes(orderCurrency) || String(payment.currency || "").toUpperCase() !== orderCurrency) {
+      return res.status(400).json({ status: "failure", verified: false, error: "Payment currency does not match the order." });
+    }
+
+    const accountRegion = await getAccountPricingRegion(paymentUser.id);
+    const accountCurrency = accountRegion === "IN" ? "INR" : accountRegion === "INTL" ? "USD" : null;
+    if (!accountCurrency || orderCurrency !== accountCurrency) {
+      return res.status(403).json({ status: "failure", verified: false, error: "Payment currency does not match the account pricing region." });
+    }
+
+    const expectedAmount = getServerPlanAmount(planType, orderCurrency);
+    if (
+      !expectedAmount ||
+      Number(order.amount) !== expectedAmount ||
+      Number(payment.amount) !== expectedAmount ||
+      Number(order.amount_paid) !== expectedAmount ||
+      Number(order.amount_due) !== 0
+    ) {
+      return res.status(400).json({ status: "failure", verified: false, error: "Captured payment amount does not match the selected plan." });
+    }
+
+    const userEmail = paymentUser.email;
+    const amountMajor = Number(order.amount) / 100;
+
+    // This PostgreSQL function writes the payment, subscription and entitlement
+    // in one transaction. A unique payment ID makes simultaneous retries safe.
+    const { data: processingResult, error: processingError } = await supabaseAdmin.rpc(
+      "process_verified_tripbalancing_payment",
+      {
+        p_user_id: paymentUser.id,
+        p_user_email: userEmail,
+        p_order_id: razorpay_order_id,
+        p_payment_id: razorpay_payment_id,
+        p_plan: planType,
+        p_amount: amountMajor,
+        p_currency: orderCurrency
+      }
+    );
+
+    if (processingError) {
+      console.error("[Razorpay Verification] Atomic payment processing failed:", processingError.message);
+      return res.status(503).json({
+        status: "failure",
+        verified: false,
+        error: "Payment was verified, but account activation could not be saved. Please retry verification; do not pay again."
+      });
+    }
+
+    const result = Array.isArray(processingResult) ? processingResult[0] : processingResult;
+    if (!result || typeof result !== "object" || typeof result.already_processed !== "boolean") {
+      console.error("[Razorpay Verification] Atomic payment RPC returned an invalid response.");
+      return res.status(503).json({
+        status: "failure",
+        verified: false,
+        error: "Account activation could not be confirmed. Please retry verification; do not pay again."
+      });
+    }
+
+    if (result.already_processed) {
+      return res.json({
+        status: "success", verified: true, alreadyProcessed: true, planType,
+        currency: orderCurrency, amount: amountMajor, tripsAdded: 0,
+        message: "Payment was already verified."
+      });
+    }
+
+    const paymentRec: PaymentRecord = {
+      id: String(result.payment_record_id || `pay_rec_${razorpay_payment_id}`),
+      user_id: paymentUser.id,
+      user_email: userEmail,
+      razorpay_order_id,
+      razorpay_payment_id,
+      plan_purchased: planType,
+      amount: amountMajor,
+      currency: orderCurrency,
+      payment_status: "captured",
+      is_test_mode: false,
+      created_at: new Date().toISOString()
+    };
+    IN_MEMORY_PAYMENTS.unshift(paymentRec);
+
+    const newSub: SubscriptionRecord = {
+      id: `sub_${razorpay_payment_id}`,
+      user_id: paymentUser.id,
+      user_email: userEmail,
+      current_plan: planType,
+      purchase_date: new Date().toISOString(),
+      expiry_date: planType === "monthly"
+        ? new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString()
+        : planType === "yearly"
+          ? new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString()
+          : null,
+      remaining_trip_credits: planType === "pay_per_trip" ? (orderCurrency === "USD" ? 2 : 1) : 999,
+      status: "active"
+    };
+    const existingSubIdx = IN_MEMORY_SUBSCRIPTIONS.findIndex(s => s.user_id === paymentUser.id);
+    if (existingSubIdx >= 0) IN_MEMORY_SUBSCRIPTIONS[existingSubIdx] = newSub;
+    else IN_MEMORY_SUBSCRIPTIONS.unshift(newSub);
+
+    // Email is a post-commit side effect; an email outage must not undo payment.
+    try {
+      const emailData = generatePaymentSuccessEmail({
+        userName: userEmail.split("@")[0],
+        planPurchased: planType,
+        amountPaid: amountMajor,
+        razorpayPaymentId: razorpay_payment_id,
+        purchaseDate: new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
+      });
+      sendBrevoEmail({
+        to: userEmail,
+        subject: emailData.subject,
+        html: emailData.html
+      }).catch(err => console.warn("[Email Service] Payment success email dispatch error:", err));
+    } catch (mailErr) {
+      console.warn("[Email Service] Failed building payment success email:", mailErr);
+    }
+
+    return res.json({
+      status: "success", verified: true, planType, currency: orderCurrency,
+      amount: amountMajor,
+      tripsAdded: planType === "pay_per_trip" ? (orderCurrency === "USD" ? 2 : 1) : 0,
+      message: "Payment verified and account activated successfully."
+    });
   } catch (error: any) {
-    console.error("Razorpay Payment Verification Failed:", error);
-    res.status(500).json({ status: "failure", verified: false, error: error?.message || "Failed to verify Razorpay payment." });
+    console.error("[Razorpay Verification] Failed:", error);
+    return res.status(503).json({
+      status: "failure",
+      verified: false,
+      error: "Payment verification is temporarily unavailable. Please retry; do not pay again."
+    });
   }
 };
 
