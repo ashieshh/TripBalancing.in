@@ -1,5 +1,6 @@
 import { Itinerary, HotelRecommend } from "../types";
 import { reconcileItineraryBudget } from "./budgetCalculator";
+import { findKnownAttractionClosureConflicts } from "./attractionCalendar";
 import QRCode from "qrcode";
 
 // Helper to load QR code or fall back
@@ -3273,6 +3274,49 @@ export const exportPremiumTravelPDF = async (
   doc.setFontSize(7.5);
   doc.setTextColor(148, 163, 184);
   doc.text("POWERED BY TRIPBALANCING COMPANION ENGINE", marginX + 43, y + 155.8);
+
+  // Known attraction closure warnings are placed in the PDF itself. These rules
+  // cover selected fixed/weekly Rome closures only; they are not live availability.
+  const closureConflicts = findKnownAttractionClosureConflicts(itinerary);
+  if (closureConflicts.length) {
+    doc.addPage();
+    const warningPage = doc.getNumberOfPages();
+    sectionStartPages[warningPage] = true;
+    currentSectionName = "ATTRACTION DATE CHECK";
+    pageSectionNames[warningPage] = currentSectionName;
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 210, 52, "F");
+    doc.setFillColor(217, 119, 6);
+    doc.rect(0, 50, 210, 2, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(245, 158, 11);
+    doc.text("IMPORTANT DATE CHECK", marginX, 19);
+    doc.setFontSize(16);
+    doc.setTextColor(255, 255, 255);
+    doc.text("Attraction closure conflicts", marginX, 31);
+    let warningY = 64;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    const intro = "The following planned visits match known fixed or weekly closure rules. These visits need to be rescheduled. This check is not a live opening-hours or ticket-availability feed.";
+    doc.text(doc.splitTextToSize(intro, 178), marginX, warningY);
+    warningY += 18;
+    closureConflicts.forEach((conflict) => {
+      const lines = doc.splitTextToSize(`${conflict.date} — ${conflict.attraction}: ${conflict.reason}`, 166);
+      const cardHeight = Math.max(14, lines.length * 4 + 8);
+      drawPremiumCard(doc, marginX, warningY, 180, cardHeight, 1.5, 1.5, [217, 119, 6], [255, 251, 235]);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(146, 64, 14);
+      doc.text(lines, marginX + 5, warningY + 7);
+      warningY += cardHeight + 4;
+      if (warningY > 255) {
+        doc.addPage();
+        warningY = 25;
+      }
+    });
+  }
 
   // ==========================================
   // RUNNING HEADERS & FOOTERS (POST-PROCESSING)
