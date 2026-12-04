@@ -1937,7 +1937,7 @@ export const exportPremiumTravelPDF = async (
       qrCodes[day.dayNumber] = dirUrl ? await loadImgUrlBase64(buildQrImageUrl(dirUrl)) : null;
     }));
   }
-  const safeCompanionUrl = /^https?:\/\//i.test(String(companionUrl || ""))
+  const safeCompanionUrl = /^https:\/\//i.test(String(companionUrl || ""))
     ? String(companionUrl)
     : "";
   // Public companion QR codes are generated only from a server-issued token.
@@ -3191,26 +3191,33 @@ export const exportPremiumTravelPDF = async (
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(qrx - 3, qry - 3, qrSize + 6, qrSize + 6, 2.5, 2.5, "F");
 
+  const drawCompanionQrFallback = (message: string) => {
+    // Never leave a silent white QR placeholder: show a legible explanation
+    // inside the reserved QR area when no valid saved-trip QR can be embedded.
+    doc.setFillColor(255, 251, 235);
+    doc.setDrawColor(245, 158, 11);
+    doc.roundedRect(qrx + 4, qry + 15, qrSize - 8, 34, 2, 2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(146, 64, 14);
+    const lines = doc.splitTextToSize(message, qrSize - 14);
+    doc.text(lines, marginX + 90, qry + 32 - ((lines.length - 1) * 2), { align: "center" });
+  };
+
   if (companionQr) {
     try {
       doc.addImage(companionQr, "PNG", qrx, qry, qrSize, qrSize);
       doc.link(qrx, qry, qrSize, qrSize, { url: safeCompanionUrl });
     } catch (e) {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(180, 83, 9);
-      doc.text("QR unavailable", marginX + 90, qry + qrSize / 2, { align: "center" });
+      drawCompanionQrFallback("QR unavailable — open the secure trip link below");
     }
   } else {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(180, 83, 9);
     const companionFallbackText = companionQrTooLong
       ? "Save this trip for a compact QR"
       : safeCompanionUrl
         ? "QR unavailable — use the link below"
         : "Save trip and create a secure share link";
-    doc.text(companionFallbackText, marginX + 90, qry + qrSize / 2, { align: "center" });
+    drawCompanionQrFallback(companionFallbackText);
   }
   // Keep a clickable companion link even if the external QR image service is
   // unavailable. Never draw a decorative, non-scannable QR substitute.
