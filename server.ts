@@ -1190,10 +1190,10 @@ async function getAccountPricingRegion(userId: string): Promise<PricingRegion | 
     console.warn('[Pricing Region] Could not read profile region:', error.message);
     return null;
   }
-  if (data?.pricing_region === 'IN' || data?.pricing_region === 'INTL') return data.pricing_region;
-  if (data?.country_code === 'IN') return 'IN';
-  if (data?.country_code) return 'INTL';
-  return null;
+  // India is the only INR region. Missing, malformed or non-India country data
+  // defaults to USD so a country selection is never required to start checkout.
+  if (data?.country_code === 'IN' || data?.pricing_region === 'IN') return 'IN';
+  return 'INTL';
 }
 
 app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
@@ -1204,10 +1204,10 @@ app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
       ? await supabaseAdmin.from('user_profiles').select('country_code').eq('id', paymentUser.id).maybeSingle()
       : { data: null as any };
     return res.json({
-      pricingRegion: region,
+      pricingRegion: region || 'INTL',
       countryCode: profile?.country_code || null,
-      currency: region === 'IN' ? 'INR' : region === 'INTL' ? 'USD' : null,
-      needsSetup: !region
+      currency: region === 'IN' ? 'INR' : 'USD',
+      needsSetup: false
     });
   } catch (error) {
     console.error('[Pricing Region] Read failed:', error);
@@ -1218,10 +1218,8 @@ app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
 app.post('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
   try {
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
-    const countryCode = String(req.body?.countryCode || '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(countryCode)) {
-      return res.status(400).json({ error: 'Please select a valid country.' });
-    }
+    const suppliedCountryCode = String(req.body?.countryCode || '').trim().toUpperCase();
+    const countryCode = /^[A-Z]{2}$/.test(suppliedCountryCode) ? suppliedCountryCode : null;
     const requested: PricingRegion = countryCode === 'IN' ? 'IN' : 'INTL';
     if (!supabaseAdmin) return res.status(503).json({ error: 'Account service is unavailable.' });
 
