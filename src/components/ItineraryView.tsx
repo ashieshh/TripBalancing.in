@@ -26,6 +26,7 @@ interface ItineraryViewProps {
   onUpdateItinerary?: (tripId: string | null, updatedItinerary: Itinerary) => void;
   isReadOnly?: boolean;
   onInviteBuddy?: () => void;
+  userEmail?: string;
 }
 
 export default function ItineraryView({ 
@@ -40,7 +41,8 @@ export default function ItineraryView({
   onSubmitReview,
   onUpdateItinerary,
   isReadOnly = false,
-  onInviteBuddy
+  onInviteBuddy,
+  userEmail = ""
 }: ItineraryViewProps) {
   const [activeTab, setActiveTab] = useState<"itinerary" | "places" | "food" | "packing" | "weather" | "budget">("itinerary");
   const [searchQuery, setSearchQuery] = useState("");
@@ -224,20 +226,7 @@ export default function ItineraryView({
     return `https://static-maps.yandex.ru/1.x/?ll=${longitude},${latitude}&z=11&l=map&size=650,300&lang=en_US`;
   };
 
-  const getTravellerEmail = (): string => {
-    try {
-      const sessionStr = localStorage.getItem("tripbalancing_mock_session");
-      if (sessionStr) {
-        const session = JSON.parse(sessionStr);
-        if (session && session.user && session.user.email) {
-          return session.user.email;
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
-    return "yadavvashish@gmail.com";
-  };
+  const getTravellerEmail = (): string => userEmail || "Traveler";
 
   const renderSafeRupee = (text: string | undefined | null) => {
     if (!text) return "";
@@ -324,7 +313,20 @@ export default function ItineraryView({
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printErrorMsg, setPrintErrorMsg] = useState("");
   const [isCopied, setIsCopied] = useState(false);
+  const [shareLink, setShareLink] = useState("");
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const [shareNotice, setShareNotice] = useState("");
+  const [shareExpiresAt, setShareExpiresAt] = useState("");
   const [isExportingPDF, setIsExportingPDF] = useState(false);
+
+  useEffect(() => {
+    setShareLink("");
+    setShareExpiresAt("");
+    setShareError("");
+    setShareNotice("");
+    setIsCopied(false);
+  }, [tripId]);
 
   // AI Travel Assistant chat widget states
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -457,31 +459,101 @@ export default function ItineraryView({
 
   const progress = getTripProgress();
 
-  const getShareLink = () => {
-    const origin = window.location.origin;
-    const path = window.location.pathname;
-    if (tripId) {
-      return `${origin}${path}?share=${tripId}`;
-    } else {
-      try {
-        const json = JSON.stringify(itinerary);
-        const b64 = btoa(unescape(encodeURIComponent(json)));
-        return `${origin}${path}?shareData=${encodeURIComponent(b64)}`;
-      } catch (e) {
-        console.error("Failed to generate offline share link", e);
-        return `${origin}${path}`;
-      }
+  const getShareLink = () => shareLink || (
+    tripId ? "Select Create & Copy to generate a secure public link." : "Save this trip before creating a public share link."
+  );
+
+  const createOrGetPublicShareLink = async (): Promise<string> => {
+    if (!tripId) throw new Error("Save this trip before creating a public share link.");
+    if (shareLink) return shareLink;
+
+    const accessToken = await db.getAccessToken();
+    if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
+    const response = await fetch(`/api/trips/${encodeURIComponent(tripId)}/share`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${accessToken}`
+      },
+      body: JSON.stringify({})
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result?.token) {
+      throw new Error(result?.error || "Could not create a secure public link.");
+    }
+
+    const link = `${window.location.origin}${window.location.pathname}?share=${encodeURIComponent(result.token)}`;
+    setShareLink(link);
+    setShareExpiresAt(result.expiresAt || "");
+    return link;
+  };
+
+  const handleCopyShareLink = async () => {
+    if (shareBusy) return;
+    setShareBusy(true);
+    setShareError("");
+    setShareNotice("");
+    try {
+      const link = await createOrGetPublicShareLink();
+      await navigator.clipboard.writeText(link);
+      setIsCopied(true);
+      window.setTimeout(() => setIsCopied(false), 2500);
+    } catch (err: any) {
+      console.error("Failed to create or copy share link:", err);
+      setShareError(err?.message || "Could not create or copy the share link.");
+    } finally {
+      setShareBusy(false);
     }
   };
 
-  const handleCopyShareLink = () => {
-    const link = getShareLink();
-    navigator.clipboard.writeText(link).then(() => {
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2500);
-    }).catch(err => {
-      console.error("Failed to copy share link:", err);
-    });
+  const handleRevokeShareLinks = async () => {
+    if (!tripId || shareBusy) return;
+    setShareBusy(true);
+    setShareError("");
+    setShareNotice("");
+    try {
+      const accessToken = await db.getAccessToken();
+      if (!accessToken) throw new Error("Your session has expired. Please sign in again.");
+      const response = await fetch(`/api/trips/${encodeURIComponent(tripId)}/share`, {
+        method: "DELETE",
+        headers: { "Authorization": `Bearer ${accessToken}` }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result?.error || "Could not revoke public share links.");
+      setShareLink("");
+      setShareExpiresAt("");
+      setIsCopied(false);
+      setShareNotice(result?.revokedCount ? "All active public links for this trip have been revoked." : "There were no active public links to revoke.");
+    } catch (err: any) {
+      console.error("Failed to revoke public share links:", err);
+      setShareError(err?.message || "Could not revoke public share links.");
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleShareOnWhatsApp = async () => {
+    if (shareBusy) return;
+    const popup = window.open("about:blank", "_blank");
+    setShareBusy(true);
+    setShareError("");
+    try {
+      const link = await createOrGetPublicShareLink();
+      const dest = itinerary.destination || "our trip";
+      const message = `Hey! Check out our travel itinerary for *${dest}* on TripBalancing! 🌍✈️\n\n${link}`;
+      const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+      if (popup) {
+        popup.opener = null;
+        popup.location.href = whatsappUrl;
+      } else {
+        throw new Error("Please allow pop-ups to share this itinerary on WhatsApp.");
+      }
+    } catch (err: any) {
+      popup?.close();
+      setShareError(err?.message || "Could not prepare the WhatsApp share link.");
+    } finally {
+      setShareBusy(false);
+    }
   };
 
   // Add photo to a specific itinerary day
@@ -735,7 +807,16 @@ export default function ItineraryView({
     try {
       setIsExportingPDF(true);
       const { exportPremiumTravelPDF } = await import("../utils/pdfGenerator");
-      await exportPremiumTravelPDF(itinerary, packingChecks, headerWeather, getShareLink());
+      let publicShareUrl = "";
+      if (tripId && !isReadOnly) {
+        try {
+          publicShareUrl = await createOrGetPublicShareLink();
+        } catch (shareErr) {
+          console.warn("PDF export will continue without a public share link:", shareErr);
+          setShareError(shareErr instanceof Error ? shareErr.message : "A public share link could not be created.");
+        }
+      }
+      await exportPremiumTravelPDF(itinerary, packingChecks, headerWeather, publicShareUrl);
     } catch (err) {
       console.error("Failed to export premium travel PDF:", err);
     } finally {
@@ -2444,7 +2525,7 @@ export default function ItineraryView({
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-semibold">
-              Share this itinerary with friends and family! They can view the day-by-day map, daily photo gallery, transit guide, and budget charts using this read-only link.
+              Create a secure read-only link for friends and family. Links expire after 30 days, and you can revoke every active link at any time. Save the trip first if it has not been saved yet.
             </p>
 
             <div className="space-y-2">
@@ -2458,8 +2539,9 @@ export default function ItineraryView({
                 />
                 <button
                   type="button"
-                  onClick={() => handleCopyShareLink()}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold cursor-pointer transition-all flex-shrink-0"
+                  onClick={handleCopyShareLink}
+                  disabled={shareBusy || !tripId || isReadOnly}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold cursor-pointer transition-all flex-shrink-0"
                 >
                   {isCopied ? (
                     <>
@@ -2469,11 +2551,30 @@ export default function ItineraryView({
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Copy</span>
+                      <span>{shareBusy ? "Working..." : shareLink ? "Copy" : "Create & Copy"}</span>
                     </>
                   )}
                 </button>
               </div>
+              {shareError && (
+                <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">{shareError}</p>
+              )}
+              {shareNotice && (
+                <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{shareNotice}</p>
+              )}
+              {tripId && !isReadOnly && (
+                <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>{shareExpiresAt ? `Secure link expires ${new Date(shareExpiresAt).toLocaleDateString()}.` : "Manage public sharing access for this trip."}</span>
+                  <button
+                    type="button"
+                    onClick={handleRevokeShareLinks}
+                    disabled={shareBusy}
+                    className="font-bold underline text-rose-600 dark:text-rose-400 disabled:opacity-50"
+                  >
+                    Revoke all links
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* WhatsApp Share Option */}
@@ -2481,12 +2582,8 @@ export default function ItineraryView({
               <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Direct Share</label>
               <button
                 type="button"
-                onClick={() => {
-                  const dest = itinerary.destination || "our trip";
-                  const link = getShareLink();
-                  const text = `Hey! Check out our amazing travel itinerary for *${dest}* on TripBalancing! 🌍✈️ Check the day-by-day plan, budget breakdown, and recommended attractions here:\n\n${link}`;
-                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank");
-                }}
+                onClick={handleShareOnWhatsApp}
+                disabled={shareBusy || !tripId}
                 className="w-full py-3 bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs font-black rounded-2xl cursor-pointer transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-1.5"
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">

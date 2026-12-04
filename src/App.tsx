@@ -245,6 +245,7 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [dataActionError, setDataActionError] = useState<string | null>(null);
   const [generationNotice, setGenerationNotice] = useState<string | null>(null);
   const [publicReviews, setPublicReviews] = useState<any[]>([]);
 
@@ -331,7 +332,6 @@ export default function App() {
   // Share mode state
   const [isSharedMode, setIsSharedMode] = useState(false);
   const [sharedItinerary, setSharedItinerary] = useState<Itinerary | null>(null);
-  const [sharedTripId, setSharedTripId] = useState<string | null>(null);
   const [shareLoading, setShareLoading] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
 
@@ -340,49 +340,36 @@ export default function App() {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [sharedItinerary]);
 
-  // Check for shared URL parameters on mount
+  // Public links contain a random bearer token, never a database trip ID or itinerary payload.
   useEffect(() => {
     async function checkShareLink() {
       const params = new URLSearchParams(window.location.search);
-      const shareId = params.get("share");
-      const shareData = params.get("shareData");
+      const shareToken = params.get("share");
+      if (!shareToken) return;
 
-      if (shareId) {
-        setIsSharedMode(true);
-        setShareLoading(true);
-        setShareError(null);
-        try {
-          const trip = await db.getTrip(shareId);
-          if (trip) {
-            setSharedItinerary(trip.itinerary);
-            setSharedTripId(trip.id);
-          } else {
-            setShareError("Shared trip itinerary not found.");
-          }
-        } catch (err) {
-          console.error("Failed to load shared trip:", err);
-          setShareError("Could not retrieve the shared trip. It may have been deleted or the database is unavailable.");
-        } finally {
-          setShareLoading(false);
+      setIsSharedMode(true);
+      setShareLoading(true);
+      setShareError(null);
+      // Remove the bearer token from the visible URL/history immediately.
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      try {
+        const response = await fetch("/api/public/trips/view", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ token: shareToken })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result?.error || "This public trip link is invalid or has expired.");
+        if (!result?.itinerary || typeof result.itinerary !== "object" || !result.itinerary.destination) {
+          throw new Error("The shared itinerary is invalid or no longer available.");
         }
-      } else if (shareData) {
-        setIsSharedMode(true);
-        setShareLoading(true);
-        setShareError(null);
-        try {
-          const decoded = atob(shareData);
-          const parsed = JSON.parse(decoded);
-          if (parsed && typeof parsed === "object" && parsed.destination) {
-            setSharedItinerary(parsed);
-          } else {
-            setShareError("Invalid shared itinerary format.");
-          }
-        } catch (err) {
-          console.error("Failed to parse shared data:", err);
-          setShareError("The shared itinerary link is corrupted or invalid.");
-        } finally {
-          setShareLoading(false);
-        }
+        setSharedItinerary(result.itinerary);
+      } catch (err: any) {
+        console.error("Failed to load shared trip:", err);
+        setShareError(err?.message || "Could not retrieve the shared trip. It may have been revoked or expired.");
+      } finally {
+        setShareLoading(false);
       }
     }
     checkShareLink();
@@ -512,20 +499,24 @@ export default function App() {
   }, [user]);
 
   const handleAcceptInvitation = async (invitationId: string) => {
+    setDataActionError(null);
     try {
       await db.updateInvitationStatus(invitationId, "accepted");
       await syncUserDashboard();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to accept invitation:", err);
+      setDataActionError(err?.message || "The invitation could not be accepted. Please try again.");
     }
   };
 
   const handleDeclineInvitation = async (invitationId: string) => {
+    setDataActionError(null);
     try {
       await db.updateInvitationStatus(invitationId, "declined");
       await syncUserDashboard();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to decline invitation:", err);
+      setDataActionError(err?.message || "The invitation could not be declined. Please try again.");
     }
   };
 
@@ -636,6 +627,7 @@ export default function App() {
     if (!user || !activeItinerary) return;
 
     setSaving(true);
+    setDataActionError(null);
     try {
       if (activeTripId) {
         // Update existing trip
@@ -656,8 +648,9 @@ export default function App() {
         setActiveTripId(newTrip.id);
         await fetchUserTrips();
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to save itinerary:", err);
+      setDataActionError(err?.message || "Your trip could not be saved. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -689,8 +682,9 @@ export default function App() {
       if (activeTripId === tripId) {
         setActiveItinerary(updatedItinerary);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to update trip notes & rating:", err);
+      setDataActionError(err?.message || "Your trip details could not be updated. Please try again.");
     }
   };
 
@@ -738,8 +732,9 @@ export default function App() {
       if (activeTripId === tripId) {
         setActiveItinerary(updatedItinerary);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to update trip itinerary:", err);
+      setDataActionError(err?.message || "Your itinerary changes could not be saved. Please try again.");
     }
   };
 
@@ -747,6 +742,7 @@ export default function App() {
   const handleDeleteTrip = async (tripId: string) => {
     if (!confirm("Are you sure you want to delete this trip itinerary?")) return;
     setDeletingId(tripId);
+    setDataActionError(null);
     try {
       await db.deleteTrip(tripId);
       if (activeTripId === tripId) {
@@ -754,8 +750,9 @@ export default function App() {
         setActiveTripId(null);
       }
       await fetchUserTrips();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to delete trip:", err);
+      setDataActionError(err?.message || "The trip could not be deleted. Please try again.");
     } finally {
       setDeletingId(null);
     }
@@ -830,7 +827,7 @@ export default function App() {
             <ItineraryView 
               itinerary={sharedItinerary} 
               isReadOnly={true}
-              tripId={sharedTripId || undefined}
+              tripId={undefined}
             />
           )}
         </main>
@@ -1084,6 +1081,16 @@ export default function App() {
       <main className="max-w-7xl min-[1920px]:max-w-[1800px] min-[2560px]:max-w-[2400px] mx-auto px-4 sm:px-6 py-8">
         
         {/* Error Notification */}
+        {dataActionError && (
+          <div role="alert" className="flex items-start gap-3 p-4 mb-6 border rounded-3xl bg-rose-50/50 dark:bg-rose-950/10 border-rose-100 dark:border-rose-900/30 text-rose-800 dark:text-rose-400">
+            <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500 mt-0.5" />
+            <div className="space-y-1">
+              <h4 className="font-bold">Action could not be completed</h4>
+              <p className="text-sm leading-relaxed">{dataActionError}</p>
+            </div>
+            <button type="button" onClick={() => setDataActionError(null)} className="ml-auto text-xs font-bold underline">Dismiss</button>
+          </div>
+        )}
         {apiError && (
           <div id="trip-planning-error" role="alert" tabIndex={-1} className="flex items-start gap-3 p-4 mb-8 border rounded-3xl bg-rose-50/50 dark:bg-rose-950/10 border-rose-100 dark:border-rose-900/30 text-rose-800 dark:text-rose-400">
             <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500 mt-0.5" />
@@ -1154,7 +1161,8 @@ export default function App() {
 
             <Suspense fallback={<SuspenseFallback />}>
               <ItineraryView 
-                itinerary={activeItinerary} 
+                itinerary={activeItinerary}
+                userEmail={user?.email || ""} 
                 onSave={handleSaveTrip}
                 isSaving={saving}
                 isSaved={isCurrentlySaved}

@@ -816,6 +816,129 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok", time: new Date().toISOString() });
 });
 
+// Revocable public itinerary links. Raw bearer tokens are returned once to
+// the authenticated owner; only SHA-256 hashes are persisted in Supabase.
+const PUBLIC_TRIP_SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const PUBLIC_TRIP_SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const PRIVATE_SHARED_ITINERARY_FIELDS = new Set([
+  "privateNote", "reviewText", "reviewModerationStatus", "reviewerEmail",
+  "rating", "loggedExpenses", "packingChecks", "activityChecks",
+  "userId", "userEmail", "ownerEmail"
+]);
+
+function hashPublicTripShareToken(token: string): string {
+  return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+function sanitizePublicTripItinerary(value: any): any {
+  if (Array.isArray(value)) return value.map(sanitizePublicTripItinerary);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !PRIVATE_SHARED_ITINERARY_FIELDS.has(key))
+      .map(([key, child]) => [key, sanitizePublicTripItinerary(child)])
+  );
+}
+
+app.post("/api/trips/:tripId/share", verifyUserAuth, async (req, res) => {
+  try {
+    const authUser = (req as any).authenticatedUser as { id: string; email: string };
+    const tripId = String(req.params.tripId || "").trim();
+    if (!tripId || tripId.length > 100) return res.status(400).json({ error: "A valid saved trip is required." });
+    if (!supabaseAdmin) return res.status(503).json({ error: "Secure public sharing is not configured yet." });
+
+    const { data: trip, error: tripError } = await supabaseAdmin
+      .from("trips")
+      .select("id")
+      .eq("id", tripId)
+      .eq("user_id", authUser.id)
+      .maybeSingle();
+    if (tripError) throw tripError;
+    if (!trip) return res.status(404).json({ error: "Only the trip owner can create a public share link." });
+
+    const token = crypto.randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + PUBLIC_TRIP_SHARE_TTL_MS).toISOString();
+    const { error: insertError } = await supabaseAdmin
+      .from("trip_share_links")
+      .insert({
+        trip_id: tripId,
+        owner_user_id: authUser.id,
+        token_hash: hashPublicTripShareToken(token),
+        expires_at: expiresAt
+      });
+    if (insertError) {
+      console.error("[Trip Share] Link creation failed:", insertError);
+      return res.status(503).json({ error: "Secure sharing is not ready. The database migration may not have been applied." });
+    }
+
+    return res.status(201).json({ token, expiresAt });
+  } catch (error: any) {
+    console.error("[Trip Share] Create failed:", error);
+    return res.status(500).json({ error: "Could not create a secure share link. Please try again." });
+  }
+});
+
+app.delete("/api/trips/:tripId/share", verifyUserAuth, async (req, res) => {
+  try {
+    const authUser = (req as any).authenticatedUser as { id: string; email: string };
+    const tripId = String(req.params.tripId || "").trim();
+    if (!tripId || tripId.length > 100) return res.status(400).json({ error: "A valid saved trip is required." });
+    if (!supabaseAdmin) return res.status(503).json({ error: "Secure public sharing is not configured yet." });
+
+    const revokedAt = new Date().toISOString();
+    const { data, error } = await supabaseAdmin
+      .from("trip_share_links")
+      .update({ revoked_at: revokedAt })
+      .eq("trip_id", tripId)
+      .eq("owner_user_id", authUser.id)
+      .is("revoked_at", null)
+      .select("id");
+    if (error) throw error;
+    return res.json({ revokedCount: data?.length || 0 });
+  } catch (error: any) {
+    console.error("[Trip Share] Revocation failed:", error);
+    return res.status(500).json({ error: "Could not revoke public share links. Please try again." });
+  }
+});
+
+app.post("/api/public/trips/view", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, private");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  try {
+    const token = String(req.body?.token || "");
+    if (!PUBLIC_TRIP_SHARE_TOKEN_PATTERN.test(token)) {
+      return res.status(404).json({ error: "This public trip link is invalid or has expired." });
+    }
+    if (!supabaseAdmin) return res.status(503).json({ error: "Public trip sharing is temporarily unavailable." });
+
+    const tokenHash = hashPublicTripShareToken(token);
+    const now = new Date().toISOString();
+    const { data: share, error: shareError } = await supabaseAdmin
+      .from("trip_share_links")
+      .select("trip_id, owner_user_id")
+      .eq("token_hash", tokenHash)
+      .is("revoked_at", null)
+      .gt("expires_at", now)
+      .maybeSingle();
+    if (shareError) throw shareError;
+    if (!share) return res.status(404).json({ error: "This public trip link is invalid or has expired." });
+
+    const { data: trip, error: tripError } = await supabaseAdmin
+      .from("trips")
+      .select("id, user_id, itinerary")
+      .eq("id", share.trip_id)
+      .eq("user_id", share.owner_user_id)
+      .maybeSingle();
+    if (tripError) throw tripError;
+    if (!trip?.itinerary) return res.status(404).json({ error: "This shared itinerary is no longer available." });
+
+    return res.json({ itinerary: sanitizePublicTripItinerary(trip.itinerary) });
+  } catch (error: any) {
+    console.error("[Trip Share] Public view failed:", error);
+    return res.status(503).json({ error: "This shared itinerary is temporarily unavailable." });
+  }
+});
+
 app.get("/api/reviews/public", async (_req, res) => {
   try {
     if (!supabaseAdmin) return res.json({ reviews: [], total: 0, averageRating: 0 });
@@ -1067,24 +1190,25 @@ async function getAccountPricingRegion(userId: string): Promise<PricingRegion | 
     console.warn('[Pricing Region] Could not read profile region:', error.message);
     return null;
   }
-  if (data?.pricing_region === 'IN' || data?.pricing_region === 'INTL') return data.pricing_region;
+  // India is the only INR region. Missing, malformed or non-India country data
+  // defaults to USD so a country selection is never required to start checkout.
   if (data?.country_code === 'IN') return 'IN';
-  if (data?.country_code) return 'INTL';
-  return null;
+  return 'INTL';
 }
 
 app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
   try {
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
     const region = await getAccountPricingRegion(paymentUser.id);
+    if (!region) return res.status(503).json({ error: 'Unable to read account pricing. Please try again.' });
     const { data: profile } = supabaseAdmin
       ? await supabaseAdmin.from('user_profiles').select('country_code').eq('id', paymentUser.id).maybeSingle()
       : { data: null as any };
     return res.json({
       pricingRegion: region,
       countryCode: profile?.country_code || null,
-      currency: region === 'IN' ? 'INR' : region === 'INTL' ? 'USD' : null,
-      needsSetup: !region
+      currency: region === 'IN' ? 'INR' : 'USD',
+      needsSetup: false
     });
   } catch (error) {
     console.error('[Pricing Region] Read failed:', error);
@@ -1095,10 +1219,8 @@ app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
 app.post('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
   try {
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
-    const countryCode = String(req.body?.countryCode || '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(countryCode)) {
-      return res.status(400).json({ error: 'Please select a valid country.' });
-    }
+    const suppliedCountryCode = String(req.body?.countryCode || '').trim().toUpperCase();
+    const countryCode = /^[A-Z]{2}$/.test(suppliedCountryCode) ? suppliedCountryCode : null;
     const requested: PricingRegion = countryCode === 'IN' ? 'IN' : 'INTL';
     if (!supabaseAdmin) return res.status(503).json({ error: 'Account service is unavailable.' });
 

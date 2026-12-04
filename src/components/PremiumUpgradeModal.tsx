@@ -29,7 +29,6 @@ export default function PremiumUpgradeModal({
   const [step, setStep] = useState<"pricing" | "success">("pricing");
   const [selectedPlan, setSelectedPlan] = useState<"monthly" | "yearly" | "lifetime">("monthly");
   const [currency, setCurrency] = useState<"USD" | "INR">("USD");
-  const [pricingRegion, setPricingRegion] = useState<"IN" | "INTL" | null>(null);
   const [regionLoading, setRegionLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState<string>("");
@@ -63,14 +62,12 @@ export default function PremiumUpgradeModal({
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Unable to load account region.");
-        const region = data.pricingRegion === "IN" ? "IN" : data.pricingRegion === "INTL" ? "INTL" : null;
-        setPricingRegion(region);
-        if (region === "IN") setCurrency("INR");
-        if (region === "INTL") setCurrency("USD");
+        const region = data.countryCode === "IN" || data.currency === "INR" ? "IN" : "INTL";
+        setCurrency(region === "IN" ? "INR" : "USD");
       })
       .catch((err) => {
-        console.error("Failed to fetch account pricing region:", err);
-        setPricingRegion(null);
+        console.error("Failed to fetch account pricing region; displaying USD default:", err);
+        setCurrency("USD");
       })
       .finally(() => setRegionLoading(false));
   }, [isOpen]);
@@ -91,11 +88,6 @@ export default function PremiumUpgradeModal({
 
     if (regionLoading) {
       setPaymentError("Still checking your account pricing region. Please wait a moment and try again.");
-      return;
-    }
-
-    if (!pricingRegion) {
-      setPaymentError("Your account pricing region could not be verified. Please sign out and sign in again, then reopen Premium.");
       return;
     }
 
@@ -136,7 +128,9 @@ export default function PremiumUpgradeModal({
         throw new Error("Unable to create payment order. Please try again.");
       }
 
-      const planInfo = getPlanDetails(selectedPlan, currency);
+      const orderCurrency: "USD" | "INR" = orderData.currency === "INR" ? "INR" : "USD";
+      setCurrency(orderCurrency);
+      const planInfo = getPlanDetails(selectedPlan, orderCurrency);
       const keyId = razorpayConfig?.keyId || "";
       if (!keyId || !razorpayConfig?.isConfigured) throw new Error("Payment gateway is temporarily unavailable. Please try again later.");
 
@@ -198,7 +192,7 @@ export default function PremiumUpgradeModal({
       rzp.on("payment.failed", (response: any) => {
         console.error("Razorpay Payment failed:", response.error?.description || "Payment failed");
         const errMsg = response.error?.description || "Payment failed or was cancelled.";
-        if (errMsg.toLowerCase().includes("merchant") || currency === "USD") {
+        if (errMsg.toLowerCase().includes("merchant") || orderData.currency === "USD") {
           setPaymentError("Razorpay Merchant Notice: USD ($) payments require International Payments to be enabled for your merchant account. Please contact support if checkout remains unavailable.");
         } else {
           setPaymentError(errMsg);
@@ -299,12 +293,6 @@ export default function PremiumUpgradeModal({
 
               {/* Pricing is resolved automatically from the country saved at signup.
                   Do not ask for country again on the Premium/payment page. */}
-              {!regionLoading && !pricingRegion && (
-                <div className="flex items-start gap-2 p-3.5 bg-amber-50 dark:bg-amber-950/30 rounded-2xl border border-amber-200 dark:border-amber-900/60 text-xs font-semibold text-amber-800 dark:text-amber-200">
-                  <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                  <span>Your account country is missing. Please sign out and sign in again. If this continues, contact support.</span>
-                </div>
-              )}
 
               {/* Pricing Cards Comparison */}
               <div className="space-y-4">

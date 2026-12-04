@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { Transporter } from "nodemailer";
 
 // Configuration defaults with Brevo SMTP details
 const SMTP_HOST = process.env.BREVO_SMTP_HOST || "smtp-relay.brevo.com";
@@ -10,9 +10,9 @@ const BREVO_API_KEY = process.env.BREVO_API_KEY || "";
 const DEFAULT_FROM = process.env.SMTP_FROM || "TripBalancing <noreply@tripbalancing.in>";
 const DEFAULT_REPLY_TO = process.env.SMTP_REPLY_TO || "support@tripbalancing.in";
 
-let transporter: nodemailer.Transporter | null = null;
+let transporter: Transporter | null = null;
 
-function getTransporter(): nodemailer.Transporter | null {
+function getTransporter(): Transporter | null {
   if (!transporter && SMTP_USER && SMTP_PASS) {
     transporter = nodemailer.createTransport({
       host: SMTP_HOST,

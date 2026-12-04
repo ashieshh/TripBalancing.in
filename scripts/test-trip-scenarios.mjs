@@ -468,7 +468,7 @@ assert.match(pdf,/Est\. entry:/,'PDF must label attraction amounts as estimates'
 assert.doesNotMatch(pdf,/Five-star premium|Ultra Luxury/,'PDF must not claim an unverified hotel star class');
 assert.ok(pdf.indexOf("GUEST SCORE")>=0&&pdf.indexOf("PROPERTY CLASS")>pdf.indexOf("GUEST SCORE")&&pdf.indexOf("RATING: CHECK LIVE")>pdf.indexOf("PROPERTY CLASS"),"PDF must distinguish live guest scores, property class and unverified ratings");
 assert.ok(pdf.includes("companionUrl"),"PDF export must accept the active trip companion URL");
-assert.ok(pdf.includes("const companionQr = companionQrTooLong ? null : await loadImgUrlBase64"),"companion QR must be generated independently from daily routes");
+assert.ok(pdf.includes("QRCode.toDataURL(safeCompanionUrl"),"companion QR must be generated locally and independently from daily routes");
 assert.ok(!pdf.includes("qrCodes[1]"),"companion QR must never reuse Day 1 navigation");
 assert.ok(!pdf.includes("drawFallbackQRCode(doc"),"PDF must never render a decorative QR substitute");
 assert.ok(pdf.includes("doc.link(qrx, qry, qrSize, qrSize"),"companion QR must have a clickable URL");
@@ -477,6 +477,9 @@ assert.ok(itineraryView.includes("getShareLink()"),"PDF export must pass the act
 assert.ok(pdf.includes("SHARED ITINERARY & NAVIGATION")&&pdf.includes("AVAILABLE IN SHARED VIEW"),"PDF companion page must describe the actual shared-view experience");
 assert.doesNotMatch(pdf,/OFFLINE ACCESS|SPLIT EXPENSES|WEATHER FORECAST/,"read-only companion page must not promise unsupported live features");
 assert.ok(itineraryView.includes("read-only shared itinerary"),"in-app QR copy must accurately describe read-only shared access");
-assert.ok(itineraryView.includes("shareData=${encodeURIComponent(b64)}"),"unsaved share links must URL-encode base64 plus signs and padding");
+assert.ok(itineraryView.includes("createOrGetPublicShareLink"),"saved trips must request server-issued public share tokens");
+assert.ok(itineraryView.includes("?share=${encodeURIComponent(result.token)}"),"public share URLs must contain only the server-issued token");
+assert.doesNotMatch(itineraryView,/shareData=|btoa\(unescape/,"public share URLs must never embed itinerary JSON");
+assert.ok(pdf.includes("Save trip and create a secure share link"),"PDF companion QR must not expose an unsaved itinerary payload");
 
 console.log(`Destination scenario regression passed: ${scenarios} behavioral scenarios across ${destinations.length} representative destinations.`);

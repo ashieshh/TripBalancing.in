@@ -68,8 +68,10 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
       if (view === "login") {
         const { data, error: err } = await db.signIn(email, password);
         if (err) throw err;
-        if (data?.user) {
+        if (data && "session" in data && data.user && data.session) {
           onSuccess(data.user);
+        } else {
+          throw new Error("Sign-in did not establish a valid session. Please verify your email or try again.");
         }
       } else {
         if (!isStrongPassword(password)) {
@@ -82,8 +84,12 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
         }
         const { data, error: err } = await db.signUp(email, password, fullName, countryCode);
         if (err) throw err;
-        if (data?.user) {
+        if (data && "session" in data && data.user && data.session) {
           onSuccess(data.user);
+        } else {
+          // Supabase may require email confirmation before it creates an authenticated session.
+          // Do not treat an unverified user object as a signed-in application session.
+          setSuccessMsg("If this email can be registered, a confirmation link will be sent. Please check your inbox before signing in.");
         }
       }
     } catch (err: any) {
@@ -199,6 +205,13 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
           <div className="p-3 mb-5 border rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900/40 text-amber-800 dark:text-amber-300 text-xs leading-relaxed">
             <span className="font-semibold block mb-0.5">💡 Instant Demo Account Mode:</span>
             No real credentials needed to test! Just type any email and you will be signed in instantly.
+          </div>
+        )}
+
+        {!db.isConfigured && !import.meta.env.DEV && (
+          <div role="alert" className="p-3 mb-5 border rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 text-xs leading-relaxed">
+            <span className="font-semibold block mb-0.5">Sign-in is temporarily unavailable.</span>
+            The authentication service is not configured. Please contact support rather than creating a local demo account.
           </div>
         )}
 

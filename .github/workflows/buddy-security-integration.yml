@@ -1,0 +1,45 @@
+name: Buddy security migration integration
+
+on:
+  pull_request:
+    paths:
+      - "STEP7_BUDDY_SECURITY.sql"
+      - "scripts/test-buddy-security-migration.sql"
+      - ".github/workflows/buddy-security-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "STEP7_BUDDY_SECURITY.sql"
+      - "scripts/test-buddy-security-migration.sql"
+      - ".github/workflows/buddy-security-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tripbalancing_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tripbalancing_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Test buddy security migration on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d tripbalancing_test -v ON_ERROR_STOP=1 -f scripts/test-buddy-security-migration.sql
