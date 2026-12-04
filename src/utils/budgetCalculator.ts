@@ -55,7 +55,7 @@ export interface BudgetFeasibilityResult {
 
 // Central trip-currency helpers. All budget baselines in this module are stored in INR.
 // Conversion happens only after the INR amount has been calculated.
-export type TripCurrencyCode = "INR" | "USD" | "EUR" | "GBP" | "AED" | "JPY";
+export type TripCurrencyCode = "INR" | "USD" | "EUR" | "GBP" | "AED" | "JPY" | "IDR";
 
 // Fallback USD-based FX rates. These are used only until the app/server loads
 // the same live rates that power /api/exchange-rates and CurrencyConverter.
@@ -81,12 +81,13 @@ export const getLiveCrossRate = (from: string, to: string): number => {
 };
 
 const CURRENCY_SYMBOLS: Record<TripCurrencyCode, string> = {
-  INR: "₹", USD: "$", EUR: "€", GBP: "£", AED: "AED ", JPY: "¥",
+  INR: "₹", USD: "$", EUR: "€", GBP: "£", AED: "AED ", JPY: "¥", IDR: "Rp ",
 };
 
 export const detectCurrencyCode = (str?: string | number, destination?: string): TripCurrencyCode => {
   if (typeof str === "string") {
     const v = str.toUpperCase();
+    if (v.includes("IDR") || /\bRP\.?\s*/i.test(str)) return "IDR";
     if (v.includes("AED")) return "AED";
     if (v.includes("INR") || v.includes("₹") || /\bRS\.?\s*/i.test(str)) return "INR";
     if (v.includes("USD") || str.includes("$")) return "USD";
@@ -535,6 +536,8 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
     if(!match)return 0;
     const amount=Math.max(0,Number(match[0])||0);
     const sourceCurrency=detectCurrencyCode(text,destination);
+    // Missing FX data must never silently become a 1:1 currency conversion.
+    if (!LIVE_USD_RATES[sourceCurrency] || !LIVE_USD_RATES[tripCurrency]) return 0;
     return Math.max(0,Math.round(amount*getLiveCrossRate(sourceCurrency,tripCurrency)));
   };
   const sourcePartyMultiplier=(raw:any)=>/\b(group|family|all travelers|total)\b/i.test(String(raw||''))?1:travelers;
