@@ -34,8 +34,14 @@ export function findKnownAttractionClosureConflicts(itinerary: any): AttractionC
   if (!/\brome\b|\broma\b/.test(destination)) return [];
   const conflicts: AttractionClosureConflict[] = [];
   const seen = new Set<string>();
-  for (const day of Array.isArray(itinerary?.days) ? itinerary.days : []) {
-    const date = asUtcDate(day?.date || day?.activityDate);
+  const tripStart = asUtcDate(itinerary?.startDate);
+  for (const [index, day] of (Array.isArray(itinerary?.days) ? itinerary.days : []).entries()) {
+    const inferredDate = tripStart && Number.isFinite(Number(day?.dayNumber))
+      ? new Date(tripStart.getTime() + (Math.max(1, Number(day.dayNumber)) - 1) * 86400000).toISOString().slice(0, 10)
+      : tripStart && !day?.dayNumber
+        ? new Date(tripStart.getTime() + index * 86400000).toISOString().slice(0, 10)
+        : undefined;
+    const date = asUtcDate(day?.date || day?.activityDate || inferredDate);
     if (!date) continue;
     const dateText = date.toISOString().slice(0, 10);
     const activities = Array.isArray(day?.activities) ? day.activities : [];
