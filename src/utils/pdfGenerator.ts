@@ -2538,7 +2538,7 @@ export const exportPremiumTravelPDF = async (
       const bookingUrl = (() => {
         try {
           const parsed = new URL(String(hotel.bookingLink || ""));
-          return parsed.protocol === "https:" && /(^|\\.)agoda\\.com$/i.test(parsed.hostname) ? parsed.toString() : "";
+          return parsed.protocol === "https:" && /(^|\.)agoda\.com$/i.test(parsed.hostname) ? parsed.toString() : "";
         } catch { return ""; }
       })();
       if (bookingUrl) {
