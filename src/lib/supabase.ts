@@ -77,6 +77,8 @@ class LocalMockClient {
 
   // AUTH APIS
   async signUp(email: string, password?: string, fullName?: string, countryCode?: string) {
+    const suppliedCountryCode = String(countryCode || "").trim().toUpperCase();
+    const normalizedCountryCode = /^[A-Z]{2}$/.test(suppliedCountryCode) ? suppliedCountryCode : null;
     const users = this.getUsers();
     if (users.find(u => u.email === email)) {
       return { data: { user: null }, error: { message: "User already exists with this email." } };
@@ -86,8 +88,8 @@ class LocalMockClient {
       id: Math.random().toString(36).substring(2, 11),
       email,
       fullName: fullName || email.split("@")[0],
-      country_code: countryCode || null,
-      pricing_region: countryCode === 'IN' ? 'IN' : countryCode ? 'INTL' : null,
+      country_code: normalizedCountryCode,
+      pricing_region: normalizedCountryCode === 'IN' ? 'IN' : 'INTL',
       createdAt: new Date().toISOString()
     };
 
