@@ -409,8 +409,8 @@ export const db = {
           .maybeSingle();
 
         if (error) {
-          console.warn("Supabase fetch user_profile warning:", error);
-          return null;
+          console.warn("Supabase fetch user_profile failed:", error);
+          throw new Error("Your account details could not be verified. Please retry.");
         }
         if (!data) return null;
 
@@ -429,7 +429,7 @@ export const db = {
         };
       } catch (err) {
         console.warn("Failed to fetch user_profile from Supabase:", err);
-        return null;
+        throw err instanceof Error ? err : new Error("Your account details could not be verified. Please retry.");
       }
     } else {
       assertMockMode();
@@ -573,7 +573,7 @@ export const db = {
         return finalProfile;
       } catch (err) {
         console.warn("syncLocalStorageToSupabase error:", err);
-        return null;
+        throw err instanceof Error ? err : new Error("Your account details could not be verified. Please retry.");
       }
     } else {
       assertMockMode();

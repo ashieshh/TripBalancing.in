@@ -122,14 +122,12 @@ export default function App() {
     // Payment entitlements are written by the server only after Razorpay verification.
     // Refresh the authoritative profile instead of allowing the browser to grant itself a plan.
     const profile = await db.getUserProfile(user.id, user.email);
-    if (profile) {
-      setPlan(profile.plan || chosenPlan);
-      setPaidTripsBalance(profile.paid_trips_balance ?? paidTripsBalance + tripsAddedCount);
-    } else {
-      // UI fallback only; no database entitlement is written from the browser.
-      setPlan(chosenPlan);
-      if (chosenPlan === "pay_per_trip") setPaidTripsBalance(v => v + tripsAddedCount);
+    if (!profile) {
+      throw new Error("Payment was received, but your account entitlement is not yet available. Please refresh your account before continuing.");
     }
+    setPlan(profile.plan || "free");
+    setFreeTripsUsed(profile.free_trips_used ?? 0);
+    setPaidTripsBalance(profile.paid_trips_balance ?? 0);
   };
 
   // Lifetime Premium promotional counter. The server is authoritative so the
@@ -471,14 +469,21 @@ export default function App() {
     setUserDataLoading(true);
     try {
       const profile = await db.syncLocalStorageToSupabase(u.id, u.email);
-      if (profile) {
-        setPlan(profile.plan || "free");
-        setFreeTripsUsed(profile.free_trips_used ?? 0);
-        setPaidTripsBalance(profile.paid_trips_balance ?? 0);
+      if (!profile) {
+        throw new Error("Your account profile is not available yet. Please retry in a moment.");
       }
+      setPlan(profile.plan || "free");
+      setFreeTripsUsed(profile.free_trips_used ?? 0);
+      setPaidTripsBalance(profile.paid_trips_balance ?? 0);
       await syncUserDashboard();
     } catch (err) {
       console.error("Failed to load user data from Supabase:", err);
+      // Never leave a previous user's or stale premium entitlement active when
+      // the authoritative profile cannot be verified.
+      setPlan("free");
+      setFreeTripsUsed(0);
+      setPaidTripsBalance(0);
+      setDataActionError(err instanceof Error ? err.message : "Your account details could not be loaded. Please retry.");
     } finally {
       setUserDataLoading(false);
     }
