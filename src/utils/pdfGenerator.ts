@@ -1,5 +1,6 @@
 import { Itinerary, HotelRecommend } from "../types";
 import { reconcileItineraryBudget } from "./budgetCalculator";
+import { findKnownAttractionClosureConflicts } from "./attractionCalendar";
 import QRCode from "qrcode";
 
 // Helper to load QR code or fall back
@@ -844,8 +845,8 @@ const estimateFoodPriceRange = (
   itinerary: Itinerary,
   currencySym: string
 ): string => {
-  // Ignore AI-supplied price strings here. They may use destination-local currency
-  // or an unrealistic numeric scale. The reconciled trip food budget below is authoritative.
+  // This is a per-person meal allocation derived from the destination/style-specific
+  // food budget, not a quoted restaurant menu price. Never imply a live venue price.
 
   const days = Math.max(1, itinerary.days?.length || 1);
   const travelers = Math.max(1, itinerary.travelers || 1);
@@ -865,21 +866,11 @@ const estimateFoodPriceRange = (
   const baseMeal = Math.max(1, perPersonDaily / 3);
 
   const text = `${food?.name || ""} ${food?.description || ""} ${food?.mustTryAt || ""}`.toLowerCase();
-  let lowFactor = 0.55;
-  let highFactor = 1.05;
-
-  if (/michelin|ritz|ducasse|fine dining|gastronomic|truffle|tasting menu|luxury|premium/.test(text)) {
-    lowFactor = 1.15;
-    highFactor = 2.25;
-  } else if (/chaat|kachori|lassi|paan|vada pav|street|croissant|pastry|bakery|boulangerie|crepe|sandwich|snack|macaron/.test(text)) {
-    lowFactor = 0.05;
-    highFactor = 0.18;
-  } else if (/dessert|coffee|tea|beverage|soup/.test(text)) {
-    lowFactor = 0.30;
-    highFactor = 0.70;
-  }
-
-  const variation = 1 + ((itemIndex % 3) - 1) * 0.08;
+  // Use a narrow planning band around the actual per-meal allocation. Do not
+  // vary prices by food keywords: that produced unsupported pseudo-menu prices.
+  const lowFactor = 0.9;
+  const highFactor = 1.1;
+  const variation = 1;
   const roundNice = (value: number) => {
     const step = value >= 5000 ? 500 : value >= 1000 ? 100 : value >= 200 ? 10 : value >= 50 ? 5 : 1;
     return Math.max(step, Math.round(value / step) * step);
@@ -1913,7 +1904,7 @@ export const exportPremiumTravelPDF = async (
         drawCenteredBadge(doc, contentX + 64, detailY, 28, 4.5, "LOCAL PICK", undefined, [236, 253, 245], [13, 148, 136]);
 
         // Badge 3: Cost (using drawPriceBadge helper with auto-scaling font size)
-        drawPriceBadge(doc, contentX + 96, detailY, 34, 4.5, `Avg: ${estimatedPrice}`);
+        drawPriceBadge(doc, contentX + 96, detailY, 34, 4.5, `Budget/meal: ${estimatedPrice}`);
 
         y += heightNeeded + 4;
       });
@@ -2376,7 +2367,12 @@ export const exportPremiumTravelPDF = async (
         doc.setFont("helvetica", "normal");
         doc.setFontSize(5.6);
         doc.setTextColor(71, 85, 105);
-        const detail = `Stay ${dailyParts.accommodation} • Food ${dailyParts.food} • Local transport ${dailyParts.localTransport} • Activities ${dailyParts.activities} • Other ${dailyParts.miscellaneous}`;
+        const listedActivityCost = parseVal((day as any).activitySubtotal);
+        const allocatedActivityCost = parseVal(dailyParts.activities);
+        const activityDetail = listedActivityCost > allocatedActivityCost
+          ? `Activities allocation ${dailyParts.activities}; listed activity prices ${currencySym}${listedActivityCost.toLocaleString()} are separate estimates`
+          : `Activities ${dailyParts.activities}`;
+        const detail = `Stay ${dailyParts.accommodation} • Food ${dailyParts.food} • Local transport ${dailyParts.localTransport} • ${activityDetail} • Other ${dailyParts.miscellaneous}`;
         doc.text(doc.splitTextToSize(detail, 164), marginX + 8, y + 13.2);
       }
 
@@ -2465,6 +2461,8 @@ export const exportPremiumTravelPDF = async (
   const endMs = itinerary.endDate ? new Date(`${itinerary.endDate}T00:00:00`).getTime() : NaN;
   const hotelNights = Number.isFinite(startMs) && Number.isFinite(endMs) ? Math.max(0, Math.round((endMs - startMs) / 86400000)) : 0;
   const nightlyAllowance = hotelNights > 0 ? Math.round(accommodationAllowance / hotelNights) : 0;
+  const hotelRooms = Math.max(1, Number((itinerary as any).budgetHotelRooms) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2));
+  const perRoomNightAllowance = hotelRooms > 0 ? Math.round(nightlyAllowance / hotelRooms) : nightlyAllowance;
   if (nightlyAllowance > 0) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
@@ -2473,7 +2471,7 @@ export const exportPremiumTravelPDF = async (
     const selectedHotelText = (itinerary as any).budgetHotelName
       ? ` Budgeted stay: ${(itinerary as any).budgetHotelName}.`
       : "";
-    const allowanceText = `Trip accommodation allowance: ${currencySym}${nightlyAllowance.toLocaleString()} per night (${hotelNights} night${hotelNights === 1 ? "" : "s"}).${selectedHotelText} ${hasAgodaRates ? "Rates below are Agoda estimates for the selected dates; confirm room type, taxes, availability and cancellation terms before booking." : "Recommendations below are planning estimates, not a forced tier."}`;
+    const allowanceText = `Trip accommodation allowance: ${currencySym}${nightlyAllowance.toLocaleString()} total per night across ${hotelRooms} room${hotelRooms === 1 ? "" : "s"} (${currencySym}${perRoomNightAllowance.toLocaleString()} per room/night; ${hotelNights} night${hotelNights === 1 ? "" : "s"}; estimated trip total ${currencySym}${accommodationAllowance.toLocaleString()}).${selectedHotelText} ${hasAgodaRates ? "Agoda rates are per room/night; confirm room type, taxes, availability and cancellation terms before booking." : "Room count assumes up to two travelers per room; recommendations are planning estimates, not a forced tier."}`;
     const allowanceLines = doc.splitTextToSize(allowanceText, 180);
     doc.text(allowanceLines, marginX, y);
     y += allowanceLines.length * 3.4 + 4;
@@ -2491,8 +2489,8 @@ export const exportPremiumTravelPDF = async (
     y += 12;
 
     list.forEach((hotel) => {
-      checkPageEnd(29);
-      drawPremiumCard(doc, marginX, y, 180, 26, 1.5, 1.5, color);
+      checkPageEnd(37);
+      drawPremiumCard(doc, marginX, y, 180, 34, 1.5, 1.5, color);
 
       // Left Image for hotels (larger size 38x24 for luxury magazine style)
       drawComingSoonPlaceholder(doc, marginX + 4, y + 3, 34, 20, "hotel");
@@ -2535,9 +2533,23 @@ export const exportPremiumTravelPDF = async (
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.2);
       doc.setTextColor(100, 116, 139);
-      doc.text(doc.splitTextToSize(hotelDesc, 126).slice(0, 2), contentX, y + 24.0);
+      doc.text(doc.splitTextToSize(hotelDesc, 126).slice(0, 1), contentX, y + 23.0);
 
-      y += 29;
+      const bookingUrl = (() => {
+        try {
+          const parsed = new URL(String(hotel.bookingLink || ""));
+          return parsed.protocol === "https:" && /(^|\.)agoda\.com$/i.test(parsed.hostname) ? parsed.toString() : "";
+        } catch { return ""; }
+      })();
+      if (bookingUrl) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7);
+        doc.setTextColor(13, 148, 136);
+        doc.text("OPEN AGODA BOOKING", contentX, y + 29.5);
+        doc.link(contentX - 0.5, y + 26, 48, 5, { url: bookingUrl });
+      }
+
+      y += 37;
     });
     y += 2;
   };
@@ -3273,6 +3285,49 @@ export const exportPremiumTravelPDF = async (
   doc.setFontSize(7.5);
   doc.setTextColor(148, 163, 184);
   doc.text("POWERED BY TRIPBALANCING COMPANION ENGINE", marginX + 43, y + 155.8);
+
+  // Known attraction closure warnings are placed in the PDF itself. These rules
+  // cover selected fixed/weekly Rome closures only; they are not live availability.
+  const closureConflicts = findKnownAttractionClosureConflicts(itinerary);
+  if (closureConflicts.length) {
+    doc.addPage();
+    const warningPage = doc.getNumberOfPages();
+    sectionStartPages[warningPage] = true;
+    currentSectionName = "ATTRACTION DATE CHECK";
+    pageSectionNames[warningPage] = currentSectionName;
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 210, 52, "F");
+    doc.setFillColor(217, 119, 6);
+    doc.rect(0, 50, 210, 2, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(245, 158, 11);
+    doc.text("IMPORTANT DATE CHECK", marginX, 19);
+    doc.setFontSize(16);
+    doc.setTextColor(255, 255, 255);
+    doc.text("Attraction closure conflicts", marginX, 31);
+    let warningY = 64;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    const intro = "The following planned visits match known fixed or weekly closure rules. These visits need to be rescheduled. This check is not a live opening-hours or ticket-availability feed.";
+    doc.text(doc.splitTextToSize(intro, 178), marginX, warningY);
+    warningY += 18;
+    closureConflicts.forEach((conflict) => {
+      const lines = doc.splitTextToSize(`${conflict.date} — ${conflict.attraction}: ${conflict.reason}`, 166);
+      const cardHeight = Math.max(14, lines.length * 4 + 8);
+      drawPremiumCard(doc, marginX, warningY, 180, cardHeight, 1.5, 1.5, [217, 119, 6], [255, 251, 235]);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(146, 64, 14);
+      doc.text(lines, marginX + 5, warningY + 7);
+      warningY += cardHeight + 4;
+      if (warningY > 255) {
+        doc.addPage();
+        warningY = 25;
+      }
+    });
+  }
 
   // ==========================================
   // RUNNING HEADERS & FOOTERS (POST-PROCESSING)
