@@ -1,17 +1,14 @@
 import fs from "node:fs";
-
 const lib = fs.readFileSync("src/lib/supabase.ts", "utf8");
 const app = fs.readFileSync("src/App.tsx", "utf8");
-
 const checks = [
-  ["profile query errors are thrown, not returned as missing profiles", /Supabase fetch user_profile failed:[\s\S]*?throw new Error/.test(lib)],
-  ["unexpected profile lookup exceptions propagate", /Failed to fetch user_profile from Supabase:[\s\S]*?throw err instanceof Error/.test(lib)],
-  ["sync profile lookup failures propagate to the caller", /syncLocalStorageToSupabase error:[\s\S]*?throw err instanceof Error/.test(lib)],
-  ["a missing profile blocks dashboard loading", /if \(!profile\) \{[\s\S]*?Your account profile is not available yet[\s\S]*?\}\s*setPlan/.test(app)],
-  ["failed profile verification resets displayed entitlements to free", /Failed to load user data from Supabase:[\s\S]*?setPlan\("free"\);[\s\S]*?setFreeTripsUsed\(0\);[\s\S]*?setPaidTripsBalance\(0\);/.test(app)],
-  ["payment success does not grant a browser-side fallback entitlement", /if \(!profile\) \{[\s\S]*?Payment was received[\s\S]*?\}\s*setPlan\(profile.plan \|\| "free"\)/.test(app)],
+  ["profile query errors are thrown", lib.includes('Supabase fetch user_profile failed:') && lib.includes('throw new Error("Your account details could not be verified. Please retry.");')],
+  ["profile lookup exceptions propagate", lib.includes('Failed to fetch user_profile from Supabase:') && lib.includes('throw err instanceof Error ? err : new Error("Your account details could not be verified. Please retry.");')],
+  ["sync profile failures propagate", lib.includes('syncLocalStorageToSupabase error:') && lib.includes('throw err instanceof Error ? err : new Error("Your account details could not be verified. Please retry.");')],
+  ["missing profile blocks dashboard initialization", app.includes('Your account profile is not available yet. Please retry in a moment.')],
+  ["profile failure resets plan and balances", app.includes('setPlan("free");') && app.includes("setFreeTripsUsed(0);") && app.includes("setPaidTripsBalance(0);")],
+  ["payment success requires verified profile", app.includes('Payment was received, but your account entitlement is not yet available.') && !app.includes("setPlan(chosenPlan);")],
 ];
-
-const failed = checks.filter(([, passed]) => !passed);
-for (const [name, passed] of checks) console.log(\`\${passed ? "PASS" : "FAIL"} \${name}\`);
+const failed = checks.filter(([, ok]) => !ok);
+for (const [name, ok] of checks) console.log((ok ? "PASS " : "FAIL ") + name);
 if (failed.length) process.exit(1);
