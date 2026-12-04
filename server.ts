@@ -1200,11 +1200,12 @@ app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
   try {
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
     const region = await getAccountPricingRegion(paymentUser.id);
+    if (!region) return res.status(503).json({ error: 'Unable to read account pricing. Please try again.' });
     const { data: profile } = supabaseAdmin
       ? await supabaseAdmin.from('user_profiles').select('country_code').eq('id', paymentUser.id).maybeSingle()
       : { data: null as any };
     return res.json({
-      pricingRegion: region || 'INTL',
+      pricingRegion: region,
       countryCode: profile?.country_code || null,
       currency: region === 'IN' ? 'INR' : 'USD',
       needsSetup: false
