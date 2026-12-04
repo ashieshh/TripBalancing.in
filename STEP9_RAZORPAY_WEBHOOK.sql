@@ -8,6 +8,10 @@ create table if not exists public.razorpay_webhook_events (
   processed_at timestamptz not null default clock_timestamp()
 );
 
+alter table public.razorpay_webhook_events enable row level security;
+
+-- No browser-role policies are intentionally defined. The event ledger is
+-- accessible only to the trusted service role, which bypasses RLS.
 revoke all on table public.razorpay_webhook_events from public, anon, authenticated;
 grant all on table public.razorpay_webhook_events to service_role;
 
