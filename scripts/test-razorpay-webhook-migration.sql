@@ -11,8 +11,27 @@ insert into public.user_profiles(id,email) values
 
 \ir ../STEP9_RAZORPAY_WEBHOOK.sql
 
-do $$
+do $
 begin
+  if not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = 'razorpay_webhook_events'
+      and c.relrowsecurity
+  ) then
+    raise exception 'RLS must be enabled on razorpay_webhook_events';
+  end if;
+  if has_table_privilege('anon','public.razorpay_webhook_events','SELECT')
+    or has_table_privilege('anon','public.razorpay_webhook_events','INSERT')
+    or has_table_privilege('authenticated','public.razorpay_webhook_events','SELECT')
+    or has_table_privilege('authenticated','public.razorpay_webhook_events','INSERT') then
+    raise exception 'Browser roles must not access webhook event ledger';
+  end if;
+  if not has_table_privilege('service_role','public.razorpay_webhook_events','SELECT')
+    or not has_table_privilege('service_role','public.razorpay_webhook_events','INSERT') then
+    raise exception 'service_role must access webhook event ledger';
+  end if;
   if has_function_privilege('anon',
     'public.process_tripbalancing_razorpay_webhook(text,text,uuid,text,text,text,text,numeric,text)','EXECUTE')
     or has_function_privilege('authenticated',
