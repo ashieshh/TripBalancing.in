@@ -854,7 +854,18 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
       const isPaidService=/guided|private experience|boat|cruise|rafting|kayak|diving|climbing|bike|bicycle|rental|scenic flight|helicopter|safari|water[- ]?sport/i.test(`${activity?.title||""} ${activity?.description||""}`);
       // Food and local transport are reconciled in their own visible daily
       // categories. Do not accidentally consume the sightseeing pool again.
-      if(isMeal || isTransfer) return;
+      if (isTransfer) {
+        // Transfer amounts are transport, not admission. Convert only when the
+        // source currency is recognised and a live/fallback FX rate exists.
+        // Never prefix an unconverted Rp amount with the trip currency symbol.
+        if (/\\bfree\\b|included/i.test(raw)) activity.cost = "Included";
+        else if (firstMoneyNumber(raw) > 0) {
+          const converted = sourceMoneyToTrip(raw);
+          activity.cost = converted > 0 ? fmtMoney(converted) : "Price to confirm";
+        }
+        return;
+      }
+      if (isMeal) return;
       // A named attraction keeps the same admission basis even if its activity
       // title begins "Guided Visit". Otherwise the day card can silently inherit
       // a generic guide-service allocation and disagree with the attraction card.
