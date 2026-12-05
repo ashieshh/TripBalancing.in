@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [budget, pdf] = await Promise.all([
+const [budget, pdf, server] = await Promise.all([
   readFile(new URL("../src/utils/budgetCalculator.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/utils/pdfGenerator.ts", import.meta.url), "utf8"),
+  readFile(new URL("../server.ts", import.meta.url), "utf8"),
 ]);
 
 // Currency safety: IDR must be identified as a source currency and must not
@@ -26,9 +27,28 @@ assert.match(pdf, /const nightlyAllowance = hotelNights > 0 \? accommodationAllo
 assert.match(pdf, /const perRoomNightAllowance = hotelRooms > 0 \? nightlyAllowance \/ hotelRooms : nightlyAllowance/);
 assert.match(pdf, /minimumFractionDigits: 2, maximumFractionDigits: 2/);
 
-// Day headings: distinguish the final airport departure from an earlier
-// inter-area transfer day even if both source themes contain "Departure".
-assert.match(pdf, /hasAirportDeparture/);
+// Day headings: arrival copy may mention a booked flight/train, but must
+// not be classified as an airport departure unless it describes leaving.
+assert.match(pdf, /hasAirportDeparture = \/departure transfer\|airport departure\|transfer to/);
+assert.doesNotMatch(pdf, /hasAirportDeparture = \/airport\|flight\|departure transfer/);
+
+// The day overview must not repeat the same place as both its theme and stop.
+assert.match(pdf, /normalizedOverviewLabel/);
+assert.match(pdf, /distinctOverviewStops/);
+
+// Daily detail wording must not mislabel all itemized card prices as attraction fees.
+assert.match(pdf, /itemized card prices/);
+
+// Agoda's budgeted hotel should be selected using guest score where available,
+// rather than blindly taking the first hotel returned.
+assert.match(budget, /\.sort\(\(a:any,b:any\) => \{[\s\S]*reviewScore[\s\S]*return score\(b\) - score\(a\)/);
+assert.match(pdf, /cardComfortLabel/);
+assert.match(pdf, /isSelectedHotel/);
+
+// A transfer without a verified fare is covered by the local transport allocation;
+// never invent a tiny INR amount such as ₹24 from an unconverted style constant.
+assert.match(server, /a\.cost=finalIsTransfer\?'Included in local transport allowance'/);
+assert.doesNotMatch(server, /a\.cost=finalIsTransfer\?estimate\(transferEstimate\)/);
 assert.match(pdf, /"Departure & Airport Transfer"/);
 assert.match(pdf, /"Transfer & Final Stay"/);
 

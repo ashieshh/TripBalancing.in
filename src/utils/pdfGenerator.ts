@@ -2000,7 +2000,12 @@ export const exportPremiumTravelPDF = async (
         .slice(0,2)
         .map((activity:any)=>String(activity?.title||activity?.location||'').replace(/^(?:Guided Visit:|Explore|Excursion to|Private)\s*/i,'').trim())
         .filter(Boolean);
-      const stopSummary=overviewStops.length?overviewStops.join(' • '):'Flexible time / local exploration';
+      const normalizedOverviewLabel = (value:string) => String(value || "").toLowerCase().replace(/^(?:guided visit:|explore|excursion to|private)\s*/i, "").replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+      const distinctOverviewStops = overviewStops.filter((stop, stopIndex) =>
+        normalizedOverviewLabel(stop) !== normalizedOverviewLabel(String(day.theme || "")) &&
+        overviewStops.findIndex((candidate) => normalizedOverviewLabel(candidate) === normalizedOverviewLabel(stop)) === stopIndex
+      );
+      const stopSummary=distinctOverviewStops.length?distinctOverviewStops.join(' • '):'Flexible time / local exploration';
       doc.setFontSize(6.2);
       doc.setTextColor(71, 85, 105);
       const overviewDetail=fitSingleLineText(doc,stopSummary,151,6.2,5.0);
@@ -2047,7 +2052,9 @@ export const exportPremiumTravelPDF = async (
       doc.setFont("helvetica", "bold");
       doc.setTextColor(13, 148, 136);
       const dayActivityText = (day.activities || []).map((activity:any) => `${activity?.title || ""} ${activity?.description || ""}`).join(" ");
-      const hasAirportDeparture = /airport|flight|departure transfer|leave for the airport/i.test(dayActivityText);
+      // Arrival instructions often mention the booked flight/train. That alone
+      // must never classify an arrival day as a departure day.
+      const hasAirportDeparture = /departure transfer|airport departure|transfer to (?:the )?airport|leave for (?:the )?airport|head(?:ing)? (?:to|for) (?:the )?airport|return flight|return train|station departure|check[- ]?out.{0,50}airport/i.test(dayActivityText);
       const correctedDayTheme = hasAirportDeparture
         ? "Departure & Airport Transfer"
         : /departure/i.test(String(day.theme || ""))
@@ -2377,7 +2384,7 @@ export const exportPremiumTravelPDF = async (
         const listedActivityCost = parseVal((day as any).activitySubtotal);
         const allocatedActivityCost = parseVal(dailyParts.activities);
         const activityDetail = listedActivityCost > allocatedActivityCost
-          ? `Activities allocation ${dailyParts.activities}; listed activity prices ${currencySym}${listedActivityCost.toLocaleString()} are separate estimates`
+          ? `Activities allocation ${dailyParts.activities}; itemized card prices ${currencySym}${listedActivityCost.toLocaleString()} are shown separately and are not added again`
           : `Activities ${dailyParts.activities}`;
         const detail = `Stay ${dailyParts.accommodation} • Food ${dailyParts.food} • Local transport ${dailyParts.localTransport} • ${activityDetail} • Other ${dailyParts.miscellaneous}`;
         doc.text(doc.splitTextToSize(detail, 164), marginX + 8, y + 13.2);
@@ -2537,8 +2544,15 @@ export const exportPremiumTravelPDF = async (
       const hotelLocationBadge = hotel?.source === "agoda" ? String(hotel.distanceFromCenter || "Agoda live") : `${hotel.distanceFromCenter} to Ctr`;
       drawCenteredBadge(doc, contentX + 52, y + 14.5, 34, 5, hotelLocationBadge, undefined, [238, 242, 255], [79, 70, 229], "map");
 
+      // Only the actual budgeted property receives the recommendation label.
+      // Other hotels in the same tier remain alternatives, not equal recommendations.
+      const selectedHotelName = String((itinerary as any).budgetHotelName || "").trim().toLowerCase();
+      const isSelectedHotel = Boolean(selectedHotelName && hotelName.trim().toLowerCase() === selectedHotelName);
+      const cardComfortLabel = isSelectedHotel
+        ? "Recommended for your style"
+        : comfortLabel === "Recommended for your style" ? "Other option" : comfortLabel;
       // Comfort level badge (width 40, centered hotel icon + comfort label text)
-      drawCenteredBadge(doc, contentX + 90, y + 14.5, 40, 5, comfortLabel.toUpperCase(), undefined, [254, 243, 199], [217, 119, 6], "hotel");
+      drawCenteredBadge(doc, contentX + 90, y + 14.5, 40, 5, cardComfortLabel.toUpperCase(), undefined, [254, 243, 199], [217, 119, 6], "hotel");
 
       const hotelDesc = String(hotel.description || (hotel?.source === "agoda" ? `Live Agoda rate. Open the Agoda booking link in TripBalancing to verify room type, taxes and cancellation terms.` : `${comfortLabel} option. Verify live availability, room type, taxes and cancellation terms before booking.`));
       doc.setFont("helvetica", "normal");

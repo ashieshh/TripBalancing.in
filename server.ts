@@ -5040,7 +5040,6 @@ function finalizeCustomerSpecificity(itinerary: any) {
   const travelers=Math.max(1,Number(itinerary.travelers)||1);
   const mealEstimate=(style==='luxury'?45:style==='smart luxury'?28:style==='budget'||style==='backpacker'?8:18)*travelers;
   const activityEstimate=(style==='luxury'?55:style==='smart luxury'?35:style==='budget'||style==='backpacker'?10:25)*travelers;
-  const transferEstimate=(style==='luxury'?40:style==='smart luxury'?25:12)*Math.max(1,Math.ceil(travelers/3));
   const estimate=(n:number,label='group estimate')=>`${sym}${Math.max(1,Math.round(n)).toLocaleString('en-US')} ${label}`;
   const vague=/check current|verify (?:live |current )?(?:rate|price|menu)|per person$|fine dining - per person|premium dining - per person|premium experience|premium service|mid-premium|low cost$|optional$|calculated by/i;
   let foodCursor=0, placeCursor=0;
@@ -5116,7 +5115,9 @@ function finalizeCustomerSpecificity(itinerary: any) {
       const numericCost=Number(String(a.cost||'').replace(/,/g,'').match(/[0-9]+(?:\.[0-9]+)?/)?.[0]||0);
       const implausiblyLowPaidService=paidService&&numericCost>0&&numericCost<(style==='budget'||style==='backpacker'?5:10);
       if (!a.cost || vague.test(String(a.cost)) || incorrectlyFree || implausiblyLowPaidService) {
-        a.cost=finalIsTransfer?estimate(transferEstimate):finalIsMeal?estimate(mealEstimate,'for all travelers'):estimate(activityEstimate);
+        // Transfer costs are already represented by the trip's local-transport
+        // allocation. Do not manufacture tiny INR amounts from style constants.
+        a.cost=finalIsTransfer?'Included in local transport allowance':finalIsMeal?estimate(mealEstimate,'for all travelers'):estimate(activityEstimate);
       } else if((paidService||matchedAttraction)&&/^[₹$€£¥]\s*[0-9][0-9,]*(?:\.[0-9]+)?$/.test(String(a.cost||'').trim())) {
         a.cost=`${String(a.cost).trim()} planning estimate; verify official ticket`;
       }

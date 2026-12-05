@@ -572,9 +572,17 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
   const preferredHotels = Array.isArray(itinerary?.hotelRecommendations?.[preferredHotelTier])
     ? itinerary.hotelRecommendations[preferredHotelTier]
     : [];
-  const recommendedAgodaHotel = preferredHotels.find((hotel:any) =>
-    hotel?.source === "agoda" && Number.isFinite(Number(hotel?.dailyRate)) && Number(hotel.dailyRate) > 0
-  );
+  const recommendedAgodaHotel = preferredHotels
+    .filter((hotel:any) => hotel?.source === "agoda" && Number.isFinite(Number(hotel?.dailyRate)) && Number(hotel.dailyRate) > 0)
+    .sort((a:any,b:any) => {
+      const score = (hotel:any) => {
+        const review = Number(hotel?.reviewScore);
+        if (Number.isFinite(review) && review > 0) return review;
+        const rating = Number(hotel?.rating);
+        return Number.isFinite(rating) && rating > 5 ? rating : 0;
+      };
+      return score(b) - score(a);
+    })[0];
   if (recommendedAgodaHotel) {
     const nights = calculateHotelNights(itinerary.startDate, itinerary.endDate, days);
     const rooms = Math.ceil(travelers / 2);
