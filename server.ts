@@ -4557,6 +4557,11 @@ function repairFinalScheduleCompleteness(itinerary:any) {
         cost:String(place.entryFee||'Verify current entry fee'),
         visitDuration:'1h 30m'
       })));
+      if(verifiedCandidates.length===0){
+        const warning=`Day ${dayIndex+1} needs a named, verified attraction; no unused destination place was available, so no generic stop was invented.`;
+        itinerary.qualityWarnings=Array.isArray(itinerary.qualityWarnings)?itinerary.qualityWarnings:[];
+        if(!itinerary.qualityWarnings.includes(warning))itinerary.qualityWarnings.push(warning);
+      }
     }
     const finalMeaningful=activities.filter((a:any)=>!isMeal(a,'lunch')&&!isMeal(a,'dinner')&&!isArrival(a)&&!isDeparture(a));
     if(!boundaryDay&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){

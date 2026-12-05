@@ -388,7 +388,12 @@ for(const destination of ['Reykjavik, Iceland','Cusco, Peru','Madagascar']){
   assert.ok(minutes(trip.days[0].activities.find(a=>/\blunch\b/i.test(a.title))?.time)<=15*60,'arrival-day lunch must remain in a realistic lunch window');
   const retainedRafting=trip.days[0].activities.find(a=>/rafting/i.test(`${a.title} ${a.description}`));
   if(retainedRafting)assert.ok(money(retainedRafting.cost)>0,'a retained paid active service must not remain Free');
-  for(const index of [3,4])assert.ok(trip.days[index].activities.filter(a=>!/lunch|dinner/i.test(a.title)).length>=2,`sparse full day ${index+1} must receive meaningful planning blocks`);
+  for(const index of [3,4]){
+    const day=trip.days[index];
+    const meaningful=day.activities.filter(a=>!/lunch|dinner/i.test(a.title));
+    assert.ok(meaningful.every(a=>! /Central Neighborhood Discovery|Public Market, Park or Cultural District|Mapped Nature Area Walk|Scenic Landscape & Wildlife Observation/.test(a.title)),'sparse-day repair must not insert generic destination placeholders');
+    if(meaningful.length<2)assert.ok((trip.qualityWarnings||[]).some(w=>w.includes(`Day ${index+1} needs a named, verified attraction`)),'a sparse day without unused verified attractions must be flagged rather than fabricated');
+  }
   for(const day of trip.days){
     assert.ok(day.activities.filter(a=>/\blunch\b/i.test(a.title)).length<=1,'day must not contain two lunches');
     assert.ok(day.activities.filter(a=>/\bdinner\b/i.test(a.title)).length<=1,'day must not contain two dinners');
