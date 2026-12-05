@@ -42,6 +42,8 @@ assert.match(pdf, /itemized card prices/);
 // Agoda's budgeted hotel should be selected using guest score where available,
 // rather than blindly taking the first hotel returned.
 assert.match(budget, /\.sort\(\(a:any,b:any\) => \{[\s\S]*reviewScore[\s\S]*return score\(b\) - score\(a\)/);
+assert.match(pdf, /cardComfortLabel/);
+assert.match(pdf, /isSelectedHotel/);
 
 // A transfer without a verified fare is covered by the local transport allocation;
 // never invent a tiny INR amount such as ₹24 from an unconverted style constant.
