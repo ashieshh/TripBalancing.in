@@ -5116,7 +5116,9 @@ function finalizeCustomerSpecificity(itinerary: any) {
       const numericCost=Number(String(a.cost||'').replace(/,/g,'').match(/[0-9]+(?:\.[0-9]+)?/)?.[0]||0);
       const implausiblyLowPaidService=paidService&&numericCost>0&&numericCost<(style==='budget'||style==='backpacker'?5:10);
       if (!a.cost || vague.test(String(a.cost)) || incorrectlyFree || implausiblyLowPaidService) {
-        a.cost=finalIsTransfer?estimate(transferEstimate):finalIsMeal?estimate(mealEstimate,'for all travelers'):estimate(activityEstimate);
+        // Transfer costs are already represented by the trip's local-transport
+        // allocation. Do not manufacture tiny INR amounts from style constants.
+        a.cost=finalIsTransfer?'Included in local transport allowance':finalIsMeal?estimate(mealEstimate,'for all travelers'):estimate(activityEstimate);
       } else if((paidService||matchedAttraction)&&/^[₹$€£¥]\s*[0-9][0-9,]*(?:\.[0-9]+)?$/.test(String(a.cost||'').trim())) {
         a.cost=`${String(a.cost).trim()} planning estimate; verify official ticket`;
       }
