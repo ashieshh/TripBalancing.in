@@ -101,7 +101,25 @@
         if (spinner) spinner.style.display = 'none';
         if (errBox) {
           errBox.style.display = 'block';
-          errBox.innerHTML = '<strong>App Launch Error:</strong> ' + (e.message || 'An unexpected error occurred during startup.') + '<br/><button onclick="window.location.reload()" style="margin-top: 12px; padding: 8px 18px; background-color: #14b8a6; color: #0f172a; border: none; border-radius: 8px; font-weight: 800; cursor: pointer;">Reload Application</button>';
+          var heading = document.createElement('strong');
+          heading.textContent = 'App Launch Error:';
+          var message = document.createTextNode(' ' + (e.message || 'An unexpected error occurred during startup.'));
+          var lineBreak = document.createElement('br');
+          var reloadButton = document.createElement('button');
+          reloadButton.type = 'button';
+          reloadButton.textContent = 'Reload Application';
+          reloadButton.style.marginTop = '12px';
+          reloadButton.style.padding = '8px 18px';
+          reloadButton.style.backgroundColor = '#14b8a6';
+          reloadButton.style.color = '#0f172a';
+          reloadButton.style.border = 'none';
+          reloadButton.style.borderRadius = '8px';
+          reloadButton.style.fontWeight = '800';
+          reloadButton.style.cursor = 'pointer';
+          reloadButton.addEventListener('click', function () {
+            window.location.reload();
+          });
+          errBox.replaceChildren(heading, message, lineBreak, reloadButton);
         }
       });
     </script>
