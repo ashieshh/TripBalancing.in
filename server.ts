@@ -4542,11 +4542,26 @@ function repairFinalScheduleCompleteness(itinerary:any) {
     const boundaryDay=Boolean(arrival||departure);
     const meaningfulNow=activities.filter((a:any)=>!isMeal(a,'lunch')&&!isMeal(a,'dinner')&&!isArrival(a)&&!isDeparture(a));
     if(!boundaryDay&&meaningfulNow.length===0){
-      const style=String(itinerary.travelStyle||'').toLowerCase();
-      const choices=/nature|adventure/.test(style)
-        ? [['Mapped Nature Area Walk','Choose a currently accessible mapped park, nature area or gentle trail; confirm weather, access and safety locally.'],['Scenic Landscape & Wildlife Observation','Use a public scenic area for low-impact observation, keeping to current local access and wildlife guidance.']]
-        : [['Central Neighborhood Discovery','Explore a mapped, well-connected neighborhood using current local listings and public access information.'],['Public Market, Park or Cultural District','Choose a currently operating public market, park or cultural district and confirm hours before visiting.']];
-      activities.push(...choices.map((choice,index)=>({time:index?'03:30 PM':'09:30 AM',title:`${choice[0]} - Day ${dayIndex+1}`,description:`${choice[1]} This flexible stop is anchored to ${itinerary.destination}.`,location:itinerary.destination,cost:'Check current local price',visitDuration:'1h 30m'})));
+      // Use only named attractions already present in the destination data.
+      // If none are available, do not invent a neighborhood, market or park.
+      const usedPlaces=new Set(activities.map((a:any)=>String(`${a?.title||''} ${a?.location||''}`).toLowerCase()));
+      const verifiedCandidates=(Array.isArray(itinerary.placesToVisit)?itinerary.placesToVisit:[])
+        .filter((place:any)=>String(place?.name||'').trim())
+        .filter((place:any)=>!usedPlaces.has(String(place.name).toLowerCase()))
+        .slice(0,2);
+      activities.push(...verifiedCandidates.map((place:any,index:number)=>({
+        time:index?'03:30 PM':'09:30 AM',
+        title:`Visit: ${String(place.name).trim()}`,
+        description:String(place.description||'Named destination attraction from the trip guide. Confirm current opening hours, access and entry requirements before visiting.'),
+        location:String(place.name).trim(),
+        cost:String(place.entryFee||'Verify current entry fee'),
+        visitDuration:'1h 30m'
+      })));
+      if(verifiedCandidates.length===0){
+        const warning=`Day ${dayIndex+1} needs a named, verified attraction; no unused destination place was available, so no generic stop was invented.`;
+        itinerary.qualityWarnings=Array.isArray(itinerary.qualityWarnings)?itinerary.qualityWarnings:[];
+        if(!itinerary.qualityWarnings.includes(warning))itinerary.qualityWarnings.push(warning);
+      }
     }
     const finalMeaningful=activities.filter((a:any)=>!isMeal(a,'lunch')&&!isMeal(a,'dinner')&&!isArrival(a)&&!isDeparture(a));
     if(!boundaryDay&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){

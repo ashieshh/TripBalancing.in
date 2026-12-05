@@ -572,8 +572,24 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
   const preferredHotels = Array.isArray(itinerary?.hotelRecommendations?.[preferredHotelTier])
     ? itinerary.hotelRecommendations[preferredHotelTier]
     : [];
-  const recommendedAgodaHotel = preferredHotels
-    .filter((hotel:any) => hotel?.source === "agoda" && Number.isFinite(Number(hotel?.dailyRate)) && Number(hotel.dailyRate) > 0)
+  // Never let a highly rated but unaffordable Agoda property silently replace
+  // the destination/style accommodation allowance. Compare like-for-like
+  // per-room nightly rates in the trip currency before ranking by guest score.
+  const nightsForHotelSelection = calculateHotelNights(itinerary.startDate, itinerary.endDate, days);
+  const roomsForHotelSelection = Math.ceil(travelers / 2);
+  const estimatedRoomNightAllowance = nightsForHotelSelection > 0
+    ? Math.max(0, Number(calculated.hotel) || 0) / nightsForHotelSelection / roomsForHotelSelection
+    : 0;
+  const affordableAgodaHotels = preferredHotels.filter((hotel:any) => {
+    if (hotel?.source !== "agoda" || !Number.isFinite(Number(hotel?.dailyRate)) || Number(hotel.dailyRate) <= 0) return false;
+    const sourceCurrency = String(hotel.rateCurrency || tripCurrency).toUpperCase();
+    const rate = sourceCurrency === tripCurrency
+      ? Number(hotel.dailyRate)
+      : Number(hotel.dailyRate) * getLiveCrossRate(sourceCurrency, tripCurrency);
+    // A small 5% tolerance handles rounding/provider display differences only.
+    return estimatedRoomNightAllowance > 0 && Number.isFinite(rate) && rate <= estimatedRoomNightAllowance * 1.05;
+  });
+  const recommendedAgodaHotel = affordableAgodaHotels
     .sort((a:any,b:any) => {
       const score = (hotel:any) => {
         const review = Number(hotel?.reviewScore);
