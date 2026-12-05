@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [budget, pdf] = await Promise.all([
+const [budget, pdf, server] = await Promise.all([
   readFile(new URL("../src/utils/budgetCalculator.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/utils/pdfGenerator.ts", import.meta.url), "utf8"),
+  readFile(new URL("../server.ts", import.meta.url), "utf8"),
 ]);
 
 // Currency safety: IDR must be identified as a source currency and must not
