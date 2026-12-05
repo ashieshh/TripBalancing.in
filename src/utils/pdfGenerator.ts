@@ -2544,8 +2544,15 @@ export const exportPremiumTravelPDF = async (
       const hotelLocationBadge = hotel?.source === "agoda" ? String(hotel.distanceFromCenter || "Agoda live") : `${hotel.distanceFromCenter} to Ctr`;
       drawCenteredBadge(doc, contentX + 52, y + 14.5, 34, 5, hotelLocationBadge, undefined, [238, 242, 255], [79, 70, 229], "map");
 
+      // Only the actual budgeted property receives the recommendation label.
+      // Other hotels in the same tier remain alternatives, not equal recommendations.
+      const selectedHotelName = String((itinerary as any).budgetHotelName || "").trim().toLowerCase();
+      const isSelectedHotel = Boolean(selectedHotelName && hotelName.trim().toLowerCase() === selectedHotelName);
+      const cardComfortLabel = isSelectedHotel
+        ? "Recommended for your style"
+        : comfortLabel === "Recommended for your style" ? "Other option" : comfortLabel;
       // Comfort level badge (width 40, centered hotel icon + comfort label text)
-      drawCenteredBadge(doc, contentX + 90, y + 14.5, 40, 5, comfortLabel.toUpperCase(), undefined, [254, 243, 199], [217, 119, 6], "hotel");
+      drawCenteredBadge(doc, contentX + 90, y + 14.5, 40, 5, cardComfortLabel.toUpperCase(), undefined, [254, 243, 199], [217, 119, 6], "hotel");
 
       const hotelDesc = String(hotel.description || (hotel?.source === "agoda" ? `Live Agoda rate. Open the Agoda booking link in TripBalancing to verify room type, taxes and cancellation terms.` : `${comfortLabel} option. Verify live availability, room type, taxes and cancellation terms before booking.`));
       doc.setFont("helvetica", "normal");
