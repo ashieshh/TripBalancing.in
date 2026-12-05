@@ -2000,7 +2000,7 @@ export const exportPremiumTravelPDF = async (
         .slice(0,2)
         .map((activity:any)=>String(activity?.title||activity?.location||'').replace(/^(?:Guided Visit:|Explore|Excursion to|Private)\s*/i,'').trim())
         .filter(Boolean);
-      const normalizedOverviewLabel = (value:string) => String(value || "").toLowerCase().replace(/^(?:guided visit:|explore|excursion to|private)\\s*/i, "").replace(/[^a-z0-9]+/g, " ").replace(/\\s+/g, " ").trim();
+      const normalizedOverviewLabel = (value:string) => String(value || "").toLowerCase().replace(/^(?:guided visit:|explore|excursion to|private)\s*/i, "").replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
       const distinctOverviewStops = overviewStops.filter((stop, stopIndex) =>
         normalizedOverviewLabel(stop) !== normalizedOverviewLabel(String(day.theme || "")) &&
         overviewStops.findIndex((candidate) => normalizedOverviewLabel(candidate) === normalizedOverviewLabel(stop)) === stopIndex
