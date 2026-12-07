@@ -4557,14 +4557,15 @@ function repairFinalScheduleCompleteness(itinerary:any) {
         cost:String(place.entryFee||'Verify current entry fee'),
         visitDuration:'1h 30m'
       })));
-      if(verifiedCandidates.length===0){
+      if(verifiedCandidates.length<2){
         const warning=`Day ${dayIndex+1} needs a named, verified attraction; no unused destination place was available, so no generic stop was invented.`;
         itinerary.qualityWarnings=Array.isArray(itinerary.qualityWarnings)?itinerary.qualityWarnings:[];
         if(!itinerary.qualityWarnings.includes(warning))itinerary.qualityWarnings.push(warning);
       }
     }
     const finalMeaningful=activities.filter((a:any)=>!isMeal(a,'lunch')&&!isMeal(a,'dinner')&&!isArrival(a)&&!isDeparture(a));
-    if(!boundaryDay&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){
+    const needsVerifiedAttraction=(itinerary.qualityWarnings||[]).some((warning:any)=>String(warning).includes(`Day ${dayIndex+1} needs a named, verified attraction`));
+    if(!boundaryDay&&!needsVerifiedAttraction&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){
       const culture=/culture|history/i.test(String(itinerary.travelStyle||''));
       activities.push({time:'09:30 AM',title:`${culture?'Morning Public Heritage Walk':'Morning Destination Orientation'} - Day ${dayIndex+1}`,description:`Begin with a mapped public-area orientation in ${itinerary.destination}, confirming current access and opening conditions before travel.`,location:itinerary.destination,cost:'Free public-area planning block',visitDuration:'1h 30m'});
     }
