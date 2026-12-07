@@ -805,6 +805,29 @@ const drawComingSoonPlaceholder = (doc: any, x: number, y: number, w: number, h:
   drawSpacedText(doc, "CURATED PICK", cx, y + h - 3.2, 0.35, "center");
 };
 
+const drawPhotoOrPlaceholder = (
+  doc: any,
+  imageData: string | null | undefined,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  type: "attraction" | "food" | "hotel"
+) => {
+  if (imageData) {
+    try {
+      doc.addImage(imageData, "PNG", x, y, w, h);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.rect(x, y, w, h, "S");
+      return;
+    } catch (error) {
+      // A malformed or unsupported image must never break PDF export.
+    }
+  }
+  drawComingSoonPlaceholder(doc, x, y, w, h, type);
+};
+
 const drawAttractionThumbnail = (doc: any, x: number, y: number, w: number, h: number, name: string) => {
   drawComingSoonPlaceholder(doc, x, y, w, h, "attraction");
 };
@@ -1390,19 +1413,67 @@ export const exportPremiumTravelPDF = async (
     return "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=600&h=400&q=80";
   };
 
-  // Preload only cover hero image
-  const heroImageB64 = await loadImgUrlBase64(getDirectUnsplashUrl(itinerary.destination || "travel", "landscape"));
+  // Load real photos for PDF cards. Agoda property photos are preferred when
+  // their HTTPS image URL is from Agoda's CDN; Unsplash provides free,
+  // destination/category-matched fallback photography. All remote images are
+  // fetched with anonymous CORS and embedded in the PDF, not hot-linked.
+  const safePhotoUrl = (candidate: unknown): string => {
+    try {
+      const parsed = new URL(String(candidate || ""));
+      const host = parsed.hostname.toLowerCase();
+      const allowedHost = host === "images.unsplash.com" || host === "unsplash.com" || host.endsWith(".agoda.net");
+      return parsed.protocol === "https:" && allowedHost ? parsed.toString() : "";
+    } catch {
+      return "";
+    }
+  };
+  const loadCuratedPhoto = async (
+    name: string,
+    type: "attraction" | "food" | "hotel",
+    preferredUrl?: unknown
+  ): Promise<string | null> => {
+    const preferred = safePhotoUrl(preferredUrl);
+    if (preferred) {
+      const preferredImage = await loadImgUrlBase64(preferred);
+      if (preferredImage) return preferredImage;
+    }
+    const fallbackUrl = getDirectUnsplashUrl(name, type);
+    return fallbackUrl ? loadImgUrlBase64(fallbackUrl) : null;
+  };
 
-  const getAttractionImg = (name: string) => null;
-  const getFoodImg = (name: string) => null;
-  const getHotelImg = (name: string) => null;
+  const photoTargets = new Map<string, { name: string; type: "attraction" | "food" | "hotel"; preferredUrl?: unknown }>();
+  (itinerary.placesToVisit || []).forEach((place: any) => {
+    const name = String(place?.name || "").trim();
+    if (name) photoTargets.set(`attraction:${name}`, { name, type: "attraction" });
+  });
+  (itinerary.localFood || []).forEach((food: any) => {
+    const name = String(food?.name || "").trim();
+    if (name) photoTargets.set(`food:${name}`, { name, type: "food" });
+  });
+  const hotelRecommendations: any = itinerary.hotelRecommendations || {};
+  ["budget", "midRange", "luxury"].forEach((tier) => {
+    (Array.isArray(hotelRecommendations[tier]) ? hotelRecommendations[tier] : []).forEach((hotel: any) => {
+      const name = String(hotel?.name || "").trim();
+      if (name) photoTargets.set(`hotel:${name}`, { name, type: "hotel", preferredUrl: hotel?.imageURL });
+    });
+  });
+
+  const photoByKey = new Map<string, string | null>();
+  const heroImagePromise = loadImgUrlBase64(getDirectUnsplashUrl(itinerary.destination || "travel", "landscape"));
+  await Promise.all([...photoTargets.entries()].map(async ([key, target]) => {
+    photoByKey.set(key, await loadCuratedPhoto(target.name, target.type, target.preferredUrl));
+  }));
+  const heroImageB64 = await heroImagePromise;
+  const getAttractionImg = (name: string) => photoByKey.get(`attraction:${name}`) || null;
+  const getFoodImg = (name: string) => photoByKey.get(`food:${name}`) || null;
+  const getHotelImg = (name: string) => photoByKey.get(`hotel:${name}`) || null;
 
   // ==========================================
   // PAGE 1: COVER PAGE (Luxury Magazine Style)
   // ==========================================
   if (heroImageB64) {
     try {
-      doc.addImage(heroImageB64, "JPEG", 0, 0, 210, 297);
+      doc.addImage(heroImageB64, "PNG", 0, 0, 210, 297);
     } catch (e) {
       doc.setFillColor(15, 23, 42);
       doc.rect(0, 0, 210, 297, "F");
@@ -1819,7 +1890,7 @@ export const exportPremiumTravelPDF = async (
 
         drawPremiumCard(doc, marginX, y, 180, heightNeeded - 2, 2, 2, [13, 148, 136]);
 
-        drawComingSoonPlaceholder(doc, marginX + 4, y + 4, 38, 22, "attraction");
+        drawPhotoOrPlaceholder(doc, getAttractionImg(place.name), marginX + 4, y + 4, 38, 22, "attraction");
 
         const contentX = marginX + 42;
         doc.setFont("helvetica", "bold");
@@ -1874,7 +1945,7 @@ export const exportPremiumTravelPDF = async (
 
         drawPremiumCard(doc, marginX, y, 180, heightNeeded - 2, 2, 2, [217, 119, 6], [254, 251, 243]);
 
-        drawComingSoonPlaceholder(doc, marginX + 4, y + 4, 38, 22, "food");
+        drawPhotoOrPlaceholder(doc, getFoodImg(food.name), marginX + 4, y + 4, 38, 22, "food");
 
         const contentX = marginX + 46;
         doc.setFont("helvetica", "bold");
@@ -2511,7 +2582,7 @@ export const exportPremiumTravelPDF = async (
       drawPremiumCard(doc, marginX, y, 180, 34, 1.5, 1.5, color);
 
       // Left Image for hotels (larger size 38x24 for luxury magazine style)
-      drawComingSoonPlaceholder(doc, marginX + 4, y + 3, 34, 20, "hotel");
+      drawPhotoOrPlaceholder(doc, getHotelImg(hotel.name), marginX + 4, y + 3, 34, 20, "hotel");
 
       const contentX = marginX + 46;
       doc.setFont("helvetica", "bold");
