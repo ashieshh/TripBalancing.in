@@ -388,7 +388,12 @@ for(const destination of ['Reykjavik, Iceland','Cusco, Peru','Madagascar']){
   assert.ok(minutes(trip.days[0].activities.find(a=>/\blunch\b/i.test(a.title))?.time)<=15*60,'arrival-day lunch must remain in a realistic lunch window');
   const retainedRafting=trip.days[0].activities.find(a=>/rafting/i.test(`${a.title} ${a.description}`));
   if(retainedRafting)assert.ok(money(retainedRafting.cost)>0,'a retained paid active service must not remain Free');
-  for(const index of [3,4])assert.ok(trip.days[index].activities.filter(a=>!/lunch|dinner/i.test(a.title)).length>=2,`sparse full day ${index+1} must receive meaningful planning blocks`);
+  for(const index of [3,4]){
+    const day=trip.days[index];
+    const meaningful=day.activities.filter(a=>!/lunch|dinner/i.test(a.title));
+    assert.ok(meaningful.every(a=>! /Central Neighborhood Discovery|Public Market, Park or Cultural District|Mapped Nature Area Walk|Scenic Landscape & Wildlife Observation/.test(a.title)),'sparse-day repair must not insert generic destination placeholders');
+    if(meaningful.length<2)assert.ok((trip.qualityWarnings||[]).some(w=>w.includes(`Day ${index+1} needs a named, verified attraction`)),'a sparse day without unused verified attractions must be flagged rather than fabricated');
+  }
   for(const day of trip.days){
     assert.ok(day.activities.filter(a=>/\blunch\b/i.test(a.title)).length<=1,'day must not contain two lunches');
     assert.ok(day.activities.filter(a=>/\bdinner\b/i.test(a.title)).length<=1,'day must not contain two dinners');
@@ -483,3 +488,39 @@ assert.doesNotMatch(itineraryView,/shareData=|btoa\(unescape/,"public share URLs
 assert.ok(pdf.includes("Save trip and create a secure share link"),"PDF companion QR must not expose an unsaved itinerary payload");
 
 console.log(`Destination scenario regression passed: ${scenarios} behavioral scenarios across ${destinations.length} representative destinations.`);
+
+{
+  const bali = {
+    destination: 'Bali, Indonesia',
+    origin: 'Mumbai, India',
+    travelers: 10,
+    travelStyle: 'Budget',
+    budgetAmount: '₹ INR',
+    startDate: '2026-12-01',
+    endDate: '2026-12-06',
+    days: Array.from({ length: 5 }, (_, i) => ({ dayNumber: i + 1, activities: [] })),
+    hotelRecommendations: {
+      budget: [
+        { name: 'Luxury Villa Far Above Allowance', source: 'agoda', dailyRate: 70609, rateCurrency: 'INR', reviewScore: 9.8 },
+        { name: 'Value Stay Within Allowance', source: 'agoda', dailyRate: 3500, rateCurrency: 'INR', reviewScore: 8.5 }
+      ],
+      midRange: [],
+      luxury: []
+    }
+  };
+  reconcileItineraryBudget(bali);
+  assert.equal(bali.budgetHotelName, 'Value Stay Within Allowance', 'budget hotel selection must prefer the highest-rated property within the per-room nightly allowance, not an unaffordable luxury property');
+  assert.equal(bali.hotelBudgetSource, 'agoda', 'an affordable selected Agoda hotel may replace the baseline accommodation estimate');
+
+  const noAffordableStay = {
+    ...bali,
+    hotelRecommendations: {
+      budget: [{ name: 'Unaffordable Villa', source: 'agoda', dailyRate: 70609, rateCurrency: 'INR', reviewScore: 9.9 }],
+      midRange: [],
+      luxury: []
+    }
+  };
+  reconcileItineraryBudget(noAffordableStay);
+  assert.equal(noAffordableStay.hotelBudgetSource, 'estimate', 'no unaffordable Agoda result may overwrite the calculated accommodation allowance');
+  assert.equal(noAffordableStay.budgetHotelName, undefined, 'an unaffordable property must not be labeled as the budgeted stay');
+}
