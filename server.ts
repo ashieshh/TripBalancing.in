@@ -4703,6 +4703,17 @@ function repairBlockingFinalQuality(itinerary:any) {
     }
     return {...day,theme,activities:acts};
   });
+  // Persist sparse-day warnings after all schedule transformations have run.
+  itinerary.qualityWarnings=Array.isArray(itinerary.qualityWarnings)?itinerary.qualityWarnings:[];
+  itinerary.days.forEach((day:any,index:number)=>{
+    const activities=Array.isArray(day?.activities)?day.activities:[];
+    const meaningful=activities.filter((a:any)=>!/lunch|dinner/i.test(String(a?.title||'')));
+    const boundary=activities.some((a:any)=>/(arrival|departure|airport|station|check[- ]?in|check[- ]?out)/i.test(`${a?.title||''} ${a?.description||''}`));
+    if(!boundary&&meaningful.length<2){
+      const warning=`Day ${index+1} needs a named, verified attraction; fewer than two meaningful destination stops are available, so no generic stop was invented.`;
+      if(!itinerary.qualityWarnings.some((item:any)=>String(item).includes(`Day ${index+1} needs a named, verified attraction`)))itinerary.qualityWarnings.push(warning);
+    }
+  });
   return itinerary;
 }
 
