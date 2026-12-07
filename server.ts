@@ -4564,6 +4564,11 @@ function repairFinalScheduleCompleteness(itinerary:any) {
       }
     }
     const finalMeaningful=activities.filter((a:any)=>!isMeal(a,'lunch')&&!isMeal(a,'dinner')&&!isArrival(a)&&!isDeparture(a));
+    if(!boundaryDay&&finalMeaningful.length<2){
+      const warning=`Day ${dayIndex+1} needs a named, verified attraction; fewer than two meaningful destination stops are available, so no generic stop was invented.`;
+      itinerary.qualityWarnings=Array.isArray(itinerary.qualityWarnings)?itinerary.qualityWarnings:[];
+      if(!itinerary.qualityWarnings.some((item:any)=>String(item).includes(`Day ${dayIndex+1} needs a named, verified attraction`)))itinerary.qualityWarnings.push(warning);
+    }
     const needsVerifiedAttraction=(itinerary.qualityWarnings||[]).some((warning:any)=>String(warning).includes(`Day ${dayIndex+1} needs a named, verified attraction`));
     if(!boundaryDay&&!needsVerifiedAttraction&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){
       const culture=/culture|history/i.test(String(itinerary.travelStyle||''));
