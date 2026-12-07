@@ -250,9 +250,35 @@ end $$;
 
 -- Column-level grants must prevent changing protected invitation fields.
 do $$
+declare
+  column_name text;
+  protected_columns text[] := array[
+    'id',
+    'trip_id',
+    'sender_email',
+    'recipient_email',
+    'access_type',
+    'created_at'
+  ];
 begin
+  if has_table_privilege('authenticated', 'public.buddy_invitations', 'UPDATE') then
+    raise exception 'authenticated unexpectedly has table-level UPDATE privilege';
+  end if;
+
+  if not has_column_privilege('authenticated', 'public.buddy_invitations', 'status', 'UPDATE') then
+    raise exception 'authenticated must retain status column update privilege';
+  end if;
+
+  foreach column_name in array protected_columns loop
+    if has_column_privilege('authenticated', 'public.buddy_invitations', column_name, 'UPDATE') then
+      raise exception 'authenticated unexpectedly has UPDATE privilege on protected column %', column_name;
+    end if;
+  end loop;
+
   begin
-    update public.buddy_invitations set recipient_email = 'attacker@example.test' where id = 'invite-1';
+    update public.buddy_invitations
+    set recipient_email = 'attacker@example.test'
+    where id = 'invite-1';
     raise exception 'recipient_email update unexpectedly succeeded';
   exception when insufficient_privilege then
     null;
