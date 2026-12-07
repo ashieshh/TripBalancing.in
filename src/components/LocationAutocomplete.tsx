@@ -47,13 +47,15 @@ export default function LocationAutocomplete({
 
   useEffect(() => {
     const query = value.trim();
+    // Invalidate any older in-flight lookup before handling short or confirmed values.
+    // Otherwise a late response for the previous query can repopulate stale suggestions.
+    const currentRequest = ++requestId.current;
     if (confirmed || query.length < 2) {
+      setLoading(false);
       setSuggestions([]);
       setMessage("");
       return;
     }
-
-    const currentRequest = ++requestId.current;
     const timer = window.setTimeout(async () => {
       setLoading(true);
       setMessage("");
