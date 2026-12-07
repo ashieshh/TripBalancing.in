@@ -4569,6 +4569,12 @@ function repairFinalScheduleCompleteness(itinerary:any) {
       itinerary.qualityWarnings=Array.isArray(itinerary.qualityWarnings)?itinerary.qualityWarnings:[];
       if(!itinerary.qualityWarnings.some((item:any)=>String(item).includes(`Day ${dayIndex+1} needs a named, verified attraction`)))itinerary.qualityWarnings.push(warning);
     }
+    if(!boundaryDay&&finalMeaningful.length>0&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){
+      // Keep a real named attraction as the morning anchor on sparse days.
+      const morningAnchor=finalMeaningful[0];
+      morningAnchor.time='09:30 AM';
+      morningAnchor.title=String(morningAnchor.title||'').replace(/^Afternoon\\s+/i,'Visit: ');
+    }
     const needsVerifiedAttraction=(itinerary.qualityWarnings||[]).some((warning:any)=>String(warning).includes(`Day ${dayIndex+1} needs a named, verified attraction`));
     if(!boundaryDay&&!needsVerifiedAttraction&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){
       const culture=/culture|history/i.test(String(itinerary.travelStyle||''));
