@@ -1,5 +1,6 @@
 import { db } from "../lib/supabase";
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
+import QRCode from "qrcode";
 import { 
   Download, Save, Trash, Calendar, Users, Briefcase, ChevronDown, ChevronUp, MapPin, Printer,
   Map, UtensilsCrossed, CheckSquare, Info, Star, Compass, Tag, Truck, Check, AlertTriangle,
@@ -314,6 +315,7 @@ export default function ItineraryView({
   const [printErrorMsg, setPrintErrorMsg] = useState("");
   const [isCopied, setIsCopied] = useState(false);
   const [shareLink, setShareLink] = useState("");
+  const [shareQrDataUrl, setShareQrDataUrl] = useState("");
   const [shareBusy, setShareBusy] = useState(false);
   const [shareError, setShareError] = useState("");
   const [shareNotice, setShareNotice] = useState("");
@@ -327,6 +329,34 @@ export default function ItineraryView({
     setShareNotice("");
     setIsCopied(false);
   }, [tripId]);
+
+  // Generate companion QR codes locally. The share URL is a bearer credential,
+  // so it must never be sent to a third-party QR-image endpoint.
+  useEffect(() => {
+    let active = true;
+    setShareQrDataUrl("");
+    if (!shareLink || shareLink.length > 1200) return () => { active = false; };
+
+    try {
+      const parsed = new URL(shareLink, window.location.origin);
+      if (parsed.origin !== window.location.origin || !parsed.searchParams.get("share")) {
+        return () => { active = false; };
+      }
+      void QRCode.toDataURL(parsed.toString(), {
+        errorCorrectionLevel: "H",
+        margin: 2,
+        width: 240
+      }).then((dataUrl) => {
+        if (active) setShareQrDataUrl(dataUrl);
+      }).catch((error) => {
+        console.warn("Could not generate local companion QR code:", error);
+      });
+    } catch (error) {
+      console.warn("Invalid companion share URL; QR code was not generated.", error);
+    }
+
+    return () => { active = false; };
+  }, [shareLink]);
 
   // AI Travel Assistant chat widget states
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -2814,18 +2844,16 @@ export default function ItineraryView({
 
             {/* Live QR Code Companion Box */}
             <div className="border-2 border-teal-600 rounded-2xl p-5 bg-teal-50/10 flex items-center gap-6 mt-6 print-no-break">
-              {getShareLink().length <= 1600 ? (
-                <img 
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&ecc=H&margin=2&data=${encodeURIComponent(getShareLink())}`} 
-                  alt="Trip companion QR code" 
+              {shareQrDataUrl ? (
+                <img
+                  src={shareQrDataUrl}
+                  alt="Trip companion QR code"
                   className="w-24 h-24 border border-slate-200 rounded-xl bg-white p-1 flex-shrink-0"
-                  referrerPolicy="no-referrer"
-                  loading="eager"
                   decoding="sync"
                 />
               ) : (
                 <div className="w-24 h-24 border border-dashed border-teal-500 rounded-xl bg-white flex items-center justify-center p-2 text-center text-[10px] font-bold text-teal-800 flex-shrink-0">
-                  Save this trip to create a compact QR code
+                  {shareLink ? (shareLink.length > 1200 ? "Share link is too long for a QR code" : "Preparing secure QR code…") : "Create a secure share link to generate the QR code"}
                 </div>
               )}
               <div className="space-y-2">

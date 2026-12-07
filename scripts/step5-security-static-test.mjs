@@ -55,7 +55,8 @@ const tests = [
   ['owners can revoke active share links', /app\.delete\("\/api\/trips\/:tripId\/share", verifyUserAuth/.test(server) && /handleRevokeShareLinks/.test(itineraryView)],
   ['revoke controls remain available after a page reload', /tripId && !isReadOnly[\s\S]{0,1200}Revoke all links/.test(itineraryView)],
   ['unsaved trips cannot create public share links', /Save this trip before creating a public share link/.test(itineraryView)],
-  ['public share QR tokens are generated locally', /QRCode\.toDataURL\(safeCompanionUrl/.test(pdf) && !/loadImgUrlBase64\(buildQrImageUrl\(safeCompanionUrl\)\)/.test(pdf)],
+  ['public share QR tokens are generated locally in the PDF', /QRCode\.toDataURL\(safeCompanionUrl/.test(pdf) && !/loadImgUrlBase64\(buildQrImageUrl\(safeCompanionUrl\)\)/.test(pdf)],
+  ['in-app share QR is generated locally without leaking bearer tokens', /QRCode\.toDataURL\(parsed\.toString\(\)/.test(itineraryView) && !/api\.qrserver\.com/.test(itineraryView) && /parsed\.origin !== window\.location\.origin/.test(itineraryView)],
 ];
 
 let failed = 0;

@@ -60,5 +60,16 @@ assert.match(pdf, /drawCompanionQrFallback/);
 assert.match(pdf, /roundedRect\(qrx \+ 4, qry \+ 15/);
 assert.match(pdf, /\^https:/);
 assert.match(pdf, /Create a secure public link from Share Trip after saving/);
+  
+// PDF image cards must embed loaded photos instead of always drawing the
+// decorative placeholder. Hotel photos prefer the trusted Agoda CDN.
+assert.match(pdf, /const safePhotoUrl =/);
+assert.match(pdf, /host\.endsWith\("\.agoda\.net"\)/);
+assert.match(pdf, /loadCuratedPhoto/);
+assert.match(pdf, /hotel\?\.imageURL/);
+assert.match(pdf, /drawPhotoOrPlaceholder\(doc, getAttractionImg\(place\.name\)/);
+assert.match(pdf, /drawPhotoOrPlaceholder\(doc, getFoodImg\(food\.name\)/);
+assert.match(pdf, /drawPhotoOrPlaceholder\(doc, getHotelImg\(hotel\.name\)/);
+assert.doesNotMatch(pdf, /const getAttractionImg = \(name: string\) => null/);
 
 console.log("Premium PDF report safety contract checks passed.");
