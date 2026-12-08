@@ -2,7 +2,7 @@ import { getLiveCrossRate } from "./budgetCalculator";
 
 export interface BudgetTierHotel {
   name: string;
-  dailyRate: number;
+  dailyRate?: number;
   rateCurrency?: string;
   reviewScore?: number;
 }
