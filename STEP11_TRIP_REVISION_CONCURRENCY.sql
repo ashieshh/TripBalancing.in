@@ -30,15 +30,18 @@ begin
 end
 $$;
 
--- Every successful row update advances the token, regardless of which client
--- column changed or what revision value the client attempted to submit.
+-- Every successful row update must present exactly the next revision. This rejects
+-- stale clients that do not participate in compare-and-swap updates.
 create or replace function public.bump_trip_revision()
 returns trigger
 language plpgsql
 set search_path = pg_catalog
 as $$
 begin
-  new.revision := old.revision + 1;
+  if new.revision is distinct from old.revision + 1 then
+    raise exception 'Trip revision mismatch'
+      using errcode = '40001';
+  end if;
   return new;
 end;
 $$;
