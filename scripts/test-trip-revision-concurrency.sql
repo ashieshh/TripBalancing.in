@@ -85,7 +85,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare affected integer;
 begin
-  update public.trips set title = 'Owner saved' where id = 'shared-trip' and revision = 1;
+  update public.trips set title = 'Owner saved', revision = 2 where id = 'shared-trip' and revision = 1;
   get diagnostics affected = row_count;
   if affected <> 1 then raise exception 'Expected owner update at revision 1 to succeed'; end if;
 
@@ -93,7 +93,14 @@ begin
   update public.trips set title = 'Stale owner overwrite' where id = 'shared-trip' and revision = 1;
   get diagnostics affected = row_count;
   if affected <> 0 then raise exception 'Stale owner write was not rejected'; end if;
-end $$;
+
+  -- A legacy client that omits the revision is rejected by the trigger.
+  begin
+    update public.trips set title = 'Legacy client overwrite' where id = 'shared-trip' and revision = 2;
+    raise exception 'Legacy update without a revision was accepted';
+  exception when sqlstate '40001' then null;
+  end;
+end $;
 reset role;
 
 -- Accepted write buddy can update the latest revision, but a stale buddy write
@@ -104,7 +111,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare affected integer;
 begin
-  update public.trips set title = 'Buddy saved' where id = 'shared-trip' and revision = 2;
+  update public.trips set title = 'Buddy saved', revision = 3 where id = 'shared-trip' and revision = 2;
   get diagnostics affected = row_count;
   if affected <> 1 then raise exception 'Expected accepted write buddy update at revision 2 to succeed'; end if;
 
@@ -112,11 +119,18 @@ begin
   get diagnostics affected = row_count;
   if affected <> 0 then raise exception 'Stale buddy write was not rejected'; end if;
 
-  -- A caller cannot choose or freeze the token; the trigger owns it.
-  update public.trips set title = 'Buddy saved again', revision = 999
+  update public.trips set title = 'Buddy saved again', revision = 4
   where id = 'shared-trip' and revision = 3;
   get diagnostics affected = row_count;
   if affected <> 1 then raise exception 'Expected current buddy update at revision 3 to succeed'; end if;
+
+  -- A client cannot invent a future revision to bypass the compare-and-swap.
+  begin
+    update public.trips set title = 'Spoofed revision', revision = 999
+    where id = 'shared-trip' and revision = 4;
+    raise exception 'Spoofed revision was accepted';
+  exception when sqlstate '40001' then null;
+  end;
 end $$;
 reset role;
 
