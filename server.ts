@@ -1997,8 +1997,9 @@ app.post("/api/admin/reviews/action", verifyAdminAuth, async (req, res) => {
     const action = String(req.body?.action || "").trim();
     if (!tripId || !["approve", "reject", "delete"].includes(action)) return res.status(400).json({ error: "Valid trip and action are required." });
     if (!supabaseAdmin) return res.status(503).json({ error: "Review database is unavailable." });
-    const { data: trip, error } = await supabaseAdmin.from("trips").select("itinerary").eq("id", tripId).maybeSingle();
+    const { data: trip, error } = await supabaseAdmin.from("trips").select("itinerary,revision").eq("id", tripId).maybeSingle();
     if (error || !trip) return res.status(404).json({ error: "Review trip not found." });
+    const expectedRevision = Number(trip.revision ?? 1);
     const itinerary = { ...(trip.itinerary || {}) };
     if (action === "delete") {
       delete itinerary.reviewText;
@@ -2007,8 +2008,15 @@ app.post("/api/admin/reviews/action", verifyAdminAuth, async (req, res) => {
     } else {
       itinerary.reviewModerationStatus = action === "approve" ? "approved" : "rejected";
     }
-    const { error: updateError } = await supabaseAdmin.from("trips").update({ itinerary, updated_at: new Date().toISOString() }).eq("id", tripId);
+    const { data: updatedTrip, error: updateError } = await supabaseAdmin
+      .from("trips")
+      .update({ itinerary, updated_at: new Date().toISOString(), revision: expectedRevision + 1 })
+      .eq("id", tripId)
+      .eq("revision", expectedRevision)
+      .select("id")
+      .maybeSingle();
     if (updateError) throw updateError;
+    if (!updatedTrip) return res.status(409).json({ error: "This trip changed while the review action was being processed. Reload and try again." });
     // Keep the optional normalized review table synchronized when it exists.
     try {
       if (action === "delete") await supabaseAdmin.from("trip_reviews").delete().eq("trip_id", tripId);
