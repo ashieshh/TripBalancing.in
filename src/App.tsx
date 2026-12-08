@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { TripBalancingLogo } from "./components/TripBalancingLogo";
 import { Itinerary, TripInput, TripRecord } from "./types";
-import { db, isRealSupabaseConfigured } from "./lib/supabase";
+import { db, isRealSupabaseConfigured, TripRevisionConflictError } from "./lib/supabase";
 import TripForm from "./components/TripForm";
 import ThemeToggle from "./components/ThemeToggle";
 import type { LegalTab } from "./components/LegalAndSupportModal";
@@ -226,6 +226,7 @@ export default function App() {
     return uniqueCountries.size;
   }, [trips]);
   const [tripsLoading, setTripsLoading] = useState(false);
+  const tripUpdateQueue = useRef(new Map<string, Promise<number>>());
   const [activeItinerary, setActiveItinerary] = useState<Itinerary | null>(null);
   const [activeTripId, setActiveTripId] = useState<string | null>(null);
   
@@ -627,6 +628,36 @@ export default function App() {
     }
   };
 
+  const getLoadedTripRevision = (tripId: string) =>
+    trips.find((trip) => trip.id === tripId)?.revision ??
+    sharedTrips.find((trip) => trip.id === tripId)?.revision ?? 1;
+
+  // Serialize this browser's own writes per trip. The database revision check
+  // still rejects any intervening write from another browser or collaborator.
+  const persistTripUpdate = (tripId: string, itinerary: Itinerary, initialRevision: number) => {
+    const previous = tripUpdateQueue.current.get(tripId);
+    const task = (previous ?? Promise.resolve(initialRevision)).then((revision) =>
+      db.updateTrip(tripId, itinerary, revision)
+    );
+    tripUpdateQueue.current.set(tripId, task);
+    void task.finally(() => {
+      if (tripUpdateQueue.current.get(tripId) === task) tripUpdateQueue.current.delete(tripId);
+    }).catch(() => undefined);
+    return task;
+  };
+
+  const reloadTripAfterConflict = async (tripId: string) => {
+    try {
+      const latest = await db.getTrip(tripId);
+      if (!latest) return;
+      setTrips((current) => current.map((trip) => trip.id === tripId ? latest : trip));
+      setSharedTrips((current) => current.map((trip) => trip.id === tripId ? latest : trip));
+      if (activeTripId === tripId) setActiveItinerary(latest.itinerary);
+    } catch (reloadError) {
+      console.warn("Could not reload the latest trip after a revision conflict:", reloadError);
+    }
+  };
+
   // Save trip to Database
   const handleSaveTrip = async () => {
     if (!user || !activeItinerary) return;
@@ -636,7 +667,9 @@ export default function App() {
     try {
       if (activeTripId) {
         // Update existing trip
-        await db.updateTrip(activeTripId, activeItinerary);
+        const nextRevision = await persistTripUpdate(activeTripId, activeItinerary, getLoadedTripRevision(activeTripId));
+        setTrips((current) => current.map((trip) => trip.id === activeTripId ? { ...trip, revision: nextRevision } : trip));
+        setSharedTrips((current) => current.map((trip) => trip.id === activeTripId ? { ...trip, revision: nextRevision } : trip));
         await fetchUserTrips();
       } else {
         // Save new trip
@@ -655,6 +688,7 @@ export default function App() {
       }
     } catch (err: any) {
       console.error("Failed to save itinerary:", err);
+      if (err instanceof TripRevisionConflictError && activeTripId) await reloadTripAfterConflict(activeTripId);
       setDataActionError(err?.message || "Your trip could not be saved. Please try again.");
     } finally {
       setSaving(false);
@@ -675,12 +709,13 @@ export default function App() {
     };
 
     try {
-      await db.updateTrip(tripId, updatedItinerary);
+      const nextRevision = await persistTripUpdate(tripId, updatedItinerary, tripToUpdate.revision ?? 1);
       
       // Update local state for immediate reactive UI update
       setTrips(prev => prev.map(t => t.id === tripId ? { 
         ...t, 
-        itinerary: updatedItinerary, 
+        itinerary: updatedItinerary,
+        revision: nextRevision,
         category: category !== undefined ? category : t.category 
       } : t));
       
@@ -689,6 +724,7 @@ export default function App() {
       }
     } catch (err: any) {
       console.error("Failed to update trip notes & rating:", err);
+      if (err instanceof TripRevisionConflictError) await reloadTripAfterConflict(tripId);
       setDataActionError(err?.message || "Your trip details could not be updated. Please try again.");
     }
   };
@@ -715,8 +751,14 @@ export default function App() {
       reviewModerationStatus: "pending" as const,
       reviewerEmail: user?.email || trip.itinerary.reviewerEmail
     };
-    await db.updateTrip(tripId, updatedItinerary);
-    setTrips(prev => prev.map(item => item.id === tripId ? { ...item, itinerary: updatedItinerary } : item));
+    let nextRevision: number;
+    try {
+      nextRevision = await persistTripUpdate(tripId, updatedItinerary, trip.revision ?? 1);
+    } catch (error) {
+      if (error instanceof TripRevisionConflictError) await reloadTripAfterConflict(tripId);
+      throw error;
+    }
+    setTrips(prev => prev.map(item => item.id === tripId ? { ...item, itinerary: updatedItinerary, revision: nextRevision } : item));
     if (activeTripId === tripId) setActiveItinerary(updatedItinerary);
   };
 
@@ -728,17 +770,20 @@ export default function App() {
       return;
     }
 
+    setActiveItinerary(updatedItinerary);
     try {
-      await db.updateTrip(tripId, updatedItinerary);
+      const nextRevision = await persistTripUpdate(tripId, updatedItinerary, getLoadedTripRevision(tripId));
       
       // Update local state for immediate reactive UI update
-      setTrips(prev => prev.map(t => t.id === tripId ? { ...t, itinerary: updatedItinerary } : t));
+      setTrips(prev => prev.map(t => t.id === tripId ? { ...t, itinerary: updatedItinerary, revision: nextRevision } : t));
+      setSharedTrips(prev => prev.map(t => t.id === tripId ? { ...t, itinerary: updatedItinerary, revision: nextRevision } : t));
       
       if (activeTripId === tripId) {
         setActiveItinerary(updatedItinerary);
       }
     } catch (err: any) {
       console.error("Failed to update trip itinerary:", err);
+      if (err instanceof TripRevisionConflictError) await reloadTripAfterConflict(tripId);
       setDataActionError(err?.message || "Your itinerary changes could not be saved. Please try again.");
     }
   };
