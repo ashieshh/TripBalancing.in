@@ -8,7 +8,7 @@ import {
   Search, Sun, CloudSun, Cloud, CloudRain, Snowflake, CloudLightning, PlaneTakeoff, Clock, MessageCircle
 } from "lucide-react";
 import { Itinerary, TripRecord, LoggedExpense } from "../types";
-import { calculateExpenseSettlements } from "../utils/expenseSettlements";
+import { calculateExpenseSettlements, parseExpenseAmount } from "../utils/expenseSettlements";
 // Lazy-load heavier visual sub-components to optimize chunk size and page speed
 import DestinationWeather from "./DestinationWeather";
 import CameraCapture from "./CameraCapture";
@@ -710,8 +710,8 @@ export default function ItineraryView({
 
   // Add daily expense item
   const handleAddExpense = (dayNumber: number) => {
-    const amountNum = Number(expenseAmount.trim());
-    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+    const amountNum = parseExpenseAmount(expenseAmount);
+    if (amountNum === null) {
       alert("Please enter a valid expense amount greater than 0.");
       return;
     }

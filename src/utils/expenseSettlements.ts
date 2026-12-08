@@ -1,5 +1,10 @@
 import { LoggedExpense } from "../types";
 
+export function parseExpenseAmount(input: string): number | null {
+  const amount = Number(input.trim());
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 export interface ExpenseSettlement {
   from: string;
   to: string;

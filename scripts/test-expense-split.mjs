@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
-import { calculateExpenseSettlements } from "../src/utils/expenseSettlements.ts";
+import { calculateExpenseSettlements, parseExpenseAmount } from "../src/utils/expenseSettlements.ts";
 
 const settle = (participants, expenses) => calculateExpenseSettlements(participants, expenses);
+assert.equal(parseExpenseAmount("125.50"), 125.5);
+assert.equal(parseExpenseAmount(" 0.01 "), 0.01);
+for (const invalid of ["", "0", "-1", "1e999", "12abc", "Infinity", "NaN"]) {
+  assert.equal(parseExpenseAmount(invalid), null, `invalid amount rejected: ${invalid}`);
+}
 const expense = (amount, paidBy, splitAmong) => ({ id: "e1", dayNumber: 1, category: "Food", amount, description: "Test", paidBy, splitAmong });
 
 assert.deepEqual(settle(["A", "B"], [expense(100, "A", ["A", "B"])]), [{ from: "B", to: "A", amount: 50 }]);
