@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   FxRateUnavailableError,
+  calculateRecommendedSafeBudget,
   getLiveCrossRate,
   setLiveUsdRates,
 } from "../src/utils/budgetCalculator.ts";
@@ -10,6 +11,12 @@ import {
   ensureLegacyTripIds,
   getUnmigratedLegacyTrips,
 } from "../src/utils/legacyTripMigration.ts";
+
+// The same 10% safety margin must be applied across currencies without coarse 100-unit rounding.
+assert.equal(calculateRecommendedSafeBudget(625376), 687914);
+assert.equal(calculateRecommendedSafeBudget(6738), 7412);
+assert.ok(Math.abs(calculateRecommendedSafeBudget(625376) / 625376 - calculateRecommendedSafeBudget(6738) / 6738) < 0.0002);
+assert.equal(calculateRecommendedSafeBudget(0), 0);
 
 // Unknown currencies must never fall back to a fabricated 1:1 conversion.
 assert.throws(

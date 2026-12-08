@@ -15,13 +15,14 @@
     "test:security": "node scripts/step5-security-static-test.mjs",
     "test:attraction-calendar": "node --import tsx scripts/test-attraction-calendar.mjs",
     "test:pdf-report": "node scripts/test-pdf-report-safety.mjs",
-    "test:quality": "npm run test:variants && npm run test:scenarios && npm run test:seo && npm run test:security && npm run test:attraction-calendar && npm run test:pdf-report && npm run test:phase1 && npm run test:profile-loading && npm run test:startup-dom && npm run test:location-autocomplete && npm run test:expense-split",
+    "test:quality": "npm run test:variants && npm run test:scenarios && npm run test:seo && npm run test:security && npm run test:attraction-calendar && npm run test:pdf-report && npm run test:phase1 && npm run test:profile-loading && npm run test:startup-dom && npm run test:location-autocomplete && npm run test:expense-split && npm run test:hotel-tiers",
     "prebuild": "tsx scripts/build-agoda-city-index.ts && node scripts/generate-seo-pages.mjs",
     "test:phase1": "node --import tsx scripts/test-phase1-currency-migration.mjs",
     "test:profile-loading": "node scripts/test-profile-loading.mjs",
     "test:startup-dom": "node scripts/test-startup-error-dom.mjs",
     "test:location-autocomplete": "node scripts/test-location-autocomplete-race.mjs",
-    "test:expense-split": "node --import tsx scripts/test-expense-split.mjs"
+    "test:expense-split": "node --import tsx scripts/test-expense-split.mjs",
+    "test:hotel-tiers": "node --import tsx scripts/test-hotel-budget-tiers.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

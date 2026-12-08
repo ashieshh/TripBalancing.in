@@ -2508,10 +2508,14 @@ export const exportPremiumTravelPDF = async (
   const hotelData = itinerary.hotelRecommendations || { budget: [], midRange: [], luxury: [] };
   const hasHotelCards = ['budget','midRange','luxury'].some((k) => Array.isArray((hotelData as any)[k]) && (hotelData as any)[k].length > 0);
   const sectionHasAgodaRates = [hotelData.budget, hotelData.midRange, hotelData.luxury].some((list: any) => Array.isArray(list) && list.some((h: any) => h?.source === "agoda"));
+  const budgetTierHasHotels = Array.isArray((hotelData as any).budget) && (hotelData as any).budget.length > 0;
+  const budgetStyleHasNoFit = (lodgingStyle === 'budget' || lodgingStyle === 'backpacker') && hasHotelCards && !budgetTierHasHotels;
   const lodgingIntro = hasHotelCards
-    ? sectionHasAgodaRates
-      ? `Finding the right stay is essential to the itinerary. For your selected ${itinerary.travelStyle || 'travel'} style, TripBalancing prioritizes ${preferredLodging} first, then shows other tiers as reference alternatives. The properties below use Agoda daily rates returned for your selected dates and show them as estimated references; confirm the final rate, taxes, availability and cancellation terms on Agoda or your preferred booking platform before booking.`
-      : `Finding the right stay is essential to the itinerary. For your selected ${itinerary.travelStyle || 'travel'} style, TripBalancing prioritizes ${preferredLodging} first, then shows other tiers as reference alternatives. The properties below are planning references with estimated nightly guidance; verify live rates, availability, taxes, reviews and cancellation terms before booking.`
+    ? budgetStyleHasNoFit
+      ? `No listed property meets the calculated per-room nightly allowance for this Budget trip. Higher-priced properties are shown separately as reference alternatives; confirm live rates, taxes, room occupancy and cancellation terms before booking.`
+      : sectionHasAgodaRates
+        ? `Finding the right stay is essential to the itinerary. For your selected ${itinerary.travelStyle || 'travel'} style, TripBalancing prioritizes ${preferredLodging} first, then shows other tiers as reference alternatives. Agoda properties are grouped by their nightly price relative to the calculated room allowance; rates are estimates for the selected dates and must be reconfirmed with the provider.`
+        : `Finding the right stay is essential to the itinerary. For your selected ${itinerary.travelStyle || 'travel'} style, TripBalancing prioritizes ${preferredLodging} first, then shows other tiers as reference alternatives. The properties below are planning references with estimated nightly guidance; verify live rates, availability, taxes, reviews and cancellation terms before booking.`
     : `TripBalancing has calculated an accommodation allowance for this trip, but no sufficiently reliable property-level recommendations were available for this destination. Use the style-appropriate tiers below as a planning guide and verify live hotel options before booking.`;
   const lodgingIntroLines = doc.splitTextToSize(lodgingIntro, 180);
   doc.text(lodgingIntroLines, marginX, y);
@@ -2651,7 +2655,19 @@ export const exportPremiumTravelPDF = async (
   };
 
   const tierRenderers: Record<string, () => void> = {
-    budget: () => renderTier("Budget Stays", hotelData.budget || [], [13, 148, 136], preferredTierKey === 'budget' ? "Recommended for your style" : "Value Comfort"),
+    budget: () => {
+      const options = hotelData.budget || [];
+      if (preferredTierKey === 'budget' && hasHotelCards && options.length === 0) {
+        checkPageEnd(16);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text("No listed hotel fits the calculated room/night allowance. See higher-priced alternatives below.", marginX + 2, y + 5);
+        y += 10;
+        return;
+      }
+      renderTier("Budget Stays", options, [13, 148, 136], preferredTierKey === 'budget' ? "Recommended for your style" : "Value Comfort");
+    },
     midRange: () => renderTier("Mid-Range Suites", hotelData.midRange || [], [79, 70, 229], preferredTierKey === 'midRange' ? "Recommended for your style" : "Premium Comfort"),
     luxury: () => renderTier("Premium Stays", hotelData.luxury || [], [217, 119, 6], preferredTierKey === 'luxury' ? "Recommended for your style" : "Verify Property Class")
   };

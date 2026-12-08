@@ -207,6 +207,13 @@ const calculateHotelNights = (startDate: string | undefined, endDate: string | u
   return Math.max(0, fallbackDays - 1);
 };
 
+/** Apply the same 10% safety margin in every trip currency without coarse 100-unit rounding. */
+export const calculateRecommendedSafeBudget = (realisticTripCost: number): number => {
+  const amount = Number(realisticTripCost);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.ceil(amount * 1.10);
+};
+
 // Calculate realistic, mathematically consistent travel budget
 export const calculateRealWorldBudget = (input: BudgetFactorsInput): CalculatedCategoryBreakdown => {
   const travelers = Math.max(1, input.travelers || 1);
@@ -693,7 +700,7 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
   const isRecommendedMode = Boolean(itinerary.isAiBudgetPlanner);
   // In AI-recommended mode, the recommendation includes a practical 10% safety buffer,
   // while realisticEstimatedCost remains the deterministic expected trip cost.
-  const recommendedSafeBudgetNum = Math.ceil((grandTotalNum * 1.10) / 100) * 100;
+  const recommendedSafeBudgetNum = calculateRecommendedSafeBudget(grandTotalNum);
   const plannedBudgetNum = isRecommendedMode ? recommendedSafeBudgetNum : rawPlannedBudgetNum;
   const plannedBudgetFormatted = plannedBudgetNum > 0
     ? `${currencySym}${plannedBudgetNum.toLocaleString()}`

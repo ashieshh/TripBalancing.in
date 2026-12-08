@@ -55,6 +55,30 @@ assert.match(serverSource,/const meal1 = mealAt\(dayIdx \* 2\)[\s\S]{0,100}const
 assert.match(serverSource,/completeMeals\.length<7/,'recovery profiles must contain enough complete meals for multi-day trips');
 assert.doesNotMatch(serverSource,/DESTINATION_NIGHTLIFE_UNAVAILABLE/,'provider failure must not reject an unfamiliar Nightlife trip');
 
+// A late-afternoon landmark must stay in its recommended window when the
+// completeness pass adds a morning anchor to sparse days.
+{
+  const trip = {
+    destination: "Bali, Indonesia",
+    placesToVisit: [{ name: "Tanah Lot Temple", bestTimeToVisit: "Late afternoon / sunset", description: "Sea temple." }],
+    localFood: [],
+    days: [{
+      dayNumber: 1,
+      theme: "Tanah Lot Temple",
+      activities: [
+        { time: "09:30 AM", title: "Tanah Lot Temple", description: "Visit the sea temple.", location: "Tanah Lot Temple", visitDuration: "1h 30m" },
+        { time: "12:30 PM", title: "Regional Lunch: Nasi Campur", description: "Lunch.", location: "Local warung", visitDuration: "1h 15m" },
+        { time: "07:30 PM", title: "Regional Dinner: Sate Lilit", description: "Dinner.", location: "Local warung", visitDuration: "1h 15m" }
+      ]
+    }]
+  };
+  quality.repairResidualUserFacingQuality(trip);
+  quality.repairFinalScheduleCompleteness(trip);
+  const visit = trip.days[0].activities.find((activity) => /tanah lot temple/i.test(`${activity.title} ${activity.location}`));
+  assert.ok(visit, "the named landmark must remain scheduled");
+  assert.ok(minutes(visit.time) >= 14 * 60 && minutes(visit.time) <= 19 * 60, "late-afternoon recommendation must not be reset to a morning time");
+}
+
 // Current named map records must produce a complete profile without Gemini.
 {
   const elements=[
