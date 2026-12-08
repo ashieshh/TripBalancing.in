@@ -146,7 +146,8 @@ class LocalMockClient {
       travelers,
       travelStyle,
       itinerary,
-      category: itinerary.category
+      category: itinerary.category,
+      revision: 1
     };
 
     allTrips.unshift(newTrip);
@@ -160,9 +161,13 @@ class LocalMockClient {
     this.saveTripsLocal(filtered);
   }
 
-  async updateTrip(tripId: string, itinerary: Itinerary): Promise<void> {
+  async updateTrip(tripId: string, itinerary: Itinerary, expectedRevision: number): Promise<number> {
     const allTrips = this.getTripsLocal();
     const idx = allTrips.findIndex(t => t.id === tripId);
+    if (idx === -1) throw new Error("The trip was not found or you do not have permission to edit it.");
+    const currentRevision = Number(allTrips[idx].revision ?? 1);
+    if (currentRevision !== expectedRevision) throw new TripRevisionConflictError();
+    allTrips[idx].revision = currentRevision + 1;
     if (idx !== -1) {
       allTrips[idx].itinerary = itinerary;
       allTrips[idx].destination = itinerary.destination;
@@ -173,7 +178,9 @@ class LocalMockClient {
       allTrips[idx].travelStyle = itinerary.travelStyle as TravelStyle;
       allTrips[idx].category = itinerary.category;
       this.saveTripsLocal(allTrips);
+      return allTrips[idx].revision!;
     }
+    throw new Error("The trip could not be updated.");
   }
 
   async inviteBuddy(tripId: string, senderEmail: string, recipientEmail: string, accessType: "read" | "write"): Promise<BuddyInvitation> {
@@ -321,6 +328,13 @@ function assertMockMode(): void {
 }
 
 // Unified API Wrapper that checks for config and delegates appropriately
+export class TripRevisionConflictError extends Error {
+  constructor() {
+    super("Someone else saved a newer version of this trip. Your change was not saved. Reload the latest trip and reapply your change.");
+    this.name = "TripRevisionConflictError";
+  }
+}
+
 export const db = {
   isMock: import.meta.env.DEV && !isRealSupabaseConfigured,
   isConfigured: isRealSupabaseConfigured,
@@ -624,7 +638,8 @@ export const db = {
         travelers: t.travelers,
         travelStyle: t.travel_style,
         itinerary: t.itinerary,
-        category: t.category || t.itinerary?.category
+        category: t.category || t.itinerary?.category,
+        revision: Number(t.revision ?? 1)
       }));
     } else {
       return localMock.fetchTrips(userId);
@@ -675,7 +690,8 @@ export const db = {
         travelers: t.travelers,
         travelStyle: t.travel_style,
         itinerary: t.itinerary,
-        category: t.category || t.itinerary?.category
+        category: t.category || t.itinerary?.category,
+        revision: Number(t.revision ?? 1)
       };
     } else {
       return localMock.createTrip(userId, destination, startDate, endDate, budgetAmount, travelers, travelStyle, itinerary);
@@ -699,7 +715,10 @@ export const db = {
     }
   },
 
-  async updateTrip(tripId: string, itinerary: Itinerary): Promise<void> {
+  async updateTrip(tripId: string, itinerary: Itinerary, expectedRevision: number): Promise<number> {
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+      throw new Error("This trip version is invalid. Reload the trip and try again.");
+    }
     if (isRealSupabaseConfigured && supabase) {
       const payload = {
         destination: itinerary.destination,
@@ -715,14 +734,29 @@ export const db = {
         .from('trips')
         .update(payload)
         .eq('id', tripId)
-        .select('id');
+        .eq('revision', expectedRevision)
+        .select('id, revision');
       if (error) {
         console.warn("Supabase update trip error:", error);
-        throw new Error("Your trip changes could not be saved. You may not have permission to edit this trip.");
+        throw new Error("Your trip changes could not be saved. Please try again.");
       }
-      if (!data?.length) throw new Error("The trip was not found or you do not have permission to edit it.");
+      if (data?.length) return Number(data[0].revision);
+
+      // RLS hides trips the caller cannot read. Report a conflict only when the
+      // current row is visible and its revision has advanced.
+      const { data: current, error: readError } = await supabase
+        .from('trips')
+        .select('revision')
+        .eq('id', tripId)
+        .maybeSingle();
+      if (readError) {
+        console.warn("Supabase trip revision check failed:", readError);
+        throw new Error("Your trip could not be verified. Reload it and try again.");
+      }
+      if (current && Number(current.revision) !== expectedRevision) throw new TripRevisionConflictError();
+      throw new Error("The trip was not found or you do not have permission to edit it.");
     } else {
-      await localMock.updateTrip(tripId, itinerary);
+      return await localMock.updateTrip(tripId, itinerary, expectedRevision);
     }
   },
 
@@ -752,7 +786,8 @@ export const db = {
           travelers: data.travelers,
           travelStyle: data.travel_style,
           itinerary: data.itinerary,
-          category: data.category || data.itinerary?.category
+          category: data.category || data.itinerary?.category,
+          revision: Number(data.revision ?? 1)
         };
       } catch (err) {
         console.warn("Failed to load single trip from Supabase:", err);
@@ -903,7 +938,8 @@ export const db = {
           budgetAmount: t.budget_amount,
           travelers: t.travelers,
           travelStyle: t.travel_style,
-          itinerary: t.itinerary
+          itinerary: t.itinerary,
+          revision: Number(t.revision ?? 1)
         }));
       } catch (err) {
         console.warn("Supabase shared trips query failed:", err);
