@@ -82,7 +82,7 @@ values ('write-invite', 'shared-trip', 'buddy@example.test', 'write', 'accepted'
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","email":"owner@example.test"}', false);
-do $$
+do $block$
 declare affected integer;
 begin
   update public.trips set title = 'Owner saved', revision = 2 where id = 'shared-trip' and revision = 1;
@@ -100,7 +100,7 @@ begin
     raise exception 'Legacy update without a revision was accepted';
   exception when sqlstate '40001' then null;
   end;
-end $;
+end $block$;
 reset role;
 
 -- Accepted write buddy can update the latest revision, but a stale buddy write
@@ -108,7 +108,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000002","email":"buddy@example.test"}', false);
-do $$
+do $block$
 declare affected integer;
 begin
   update public.trips set title = 'Buddy saved', revision = 3 where id = 'shared-trip' and revision = 2;
@@ -131,10 +131,10 @@ begin
     raise exception 'Spoofed revision was accepted';
   exception when sqlstate '40001' then null;
   end;
-end $$;
+end $block$;
 reset role;
 
-do $$
+do $block$
 declare current_revision bigint;
 declare current_title text;
 begin
@@ -151,6 +151,6 @@ begin
      or has_function_privilege('service_role', 'public.bump_trip_revision()', 'EXECUTE') then
     raise exception 'Revision trigger function is directly executable by an API role';
   end if;
-end $$;
+end $block$;
 
 select 'PASS: stale owner and buddy writes are rejected; every accepted update increments the database-owned revision' as result;
