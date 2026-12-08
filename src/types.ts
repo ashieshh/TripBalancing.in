@@ -261,6 +261,8 @@ export interface TripRecord {
   travelers: number;
   travelStyle: TravelStyle;
   itinerary: Itinerary;
+  /** Database-managed optimistic concurrency token. Older local fixtures default to 1. */
+  revision?: number;
   category?: string;
 }
 
