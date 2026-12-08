@@ -1,7 +1,7 @@
+import type { HotelRecommend } from "../types";
 import { getLiveCrossRate } from "./budgetCalculator";
 
-export interface BudgetTierHotel {
-  name: string;
+export interface BudgetTierHotel extends Pick<HotelRecommend, "name" | "pricePerNight" | "rating" | "distanceFromCenter" | "bookingLink"> {
   dailyRate?: number;
   rateCurrency?: string;
   reviewScore?: number;
