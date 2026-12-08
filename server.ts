@@ -4578,10 +4578,22 @@ function repairFinalScheduleCompleteness(itinerary:any) {
       if(!itinerary.qualityWarnings.some((item:any)=>String(item).includes(`Day ${dayIndex+1} needs a named, verified attraction`)))itinerary.qualityWarnings.push(warning);
     }
     if(!boundaryDay&&finalMeaningful.length>0&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){
-      // Keep a real named attraction as the morning anchor on sparse days.
-      const morningAnchor=finalMeaningful[0];
-      morningAnchor.time='09:30 AM';
-      morningAnchor.title=String(morningAnchor.title||'').replace(/^Afternoon\\s+/i,'Visit: ');
+      // Do not force a sunset/late-afternoon landmark into the morning merely to
+      // satisfy a generic sparse-day anchor. Prefer another existing daytime stop;
+      // if none exists, preserve the landmark's recommended visit period.
+      const isLateWindowLandmark=(activity:any)=>{
+        const activityText=norm(`${activity?.title||''} ${activity?.location||''}`);
+        const place=places.find((candidate:any)=>{
+          const key=norm(candidate?.name);
+          return key&&(activityText.includes(key)||key.includes(activityText));
+        });
+        return /late afternoon|sunset|evening/i.test(String(place?.bestTimeToVisit||'').toLowerCase());
+      };
+      const morningAnchor=finalMeaningful.find((activity:any)=>!isLateWindowLandmark(activity)&&!/(tasting|dessert|beverage|snack)/i.test(String(activity?.title||'')));
+      if(morningAnchor){
+        morningAnchor.time='09:30 AM';
+        morningAnchor.title=String(morningAnchor.title||'').replace(/^Afternoon\\s+/i,'Visit: ');
+      }
     }
     const needsVerifiedAttraction=(itinerary.qualityWarnings||[]).some((warning:any)=>String(warning).includes(`Day ${dayIndex+1} needs a named, verified attraction`));
     if(!boundaryDay&&!needsVerifiedAttraction&&!finalMeaningful.some((a:any)=>parseTime(a.time)<=11*60)){

@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import { BudgetBreakdown, LoggedExpense, Itinerary, HotelRecommend } from "../types";
 import { supabase } from "../lib/supabase";
-import { reconcileItineraryBudget } from "../utils/budgetCalculator";
+import { getLiveCrossRate, reconcileItineraryBudget } from "../utils/budgetCalculator";
+import { classifyAgodaHotelsByRoomBudget } from "../utils/hotelRecommendationTiers";
 
 interface BudgetBreakdownChartProps {
   breakdown: BudgetBreakdown;
@@ -205,16 +206,13 @@ export default function BudgetBreakdownChart({ breakdown, loggedExpenses = [], i
           freeWifi: Boolean(h.freeWifi),
           source: "agoda",
         });
-        const sorted = hotels.slice().sort((a: any, b: any) => (Number(a.dailyRate) || 0) - (Number(b.dailyRate) || 0));
-        const budget = sorted.filter((h: any) => Number(h.starRating) < 3.5).slice(0, 3);
-        const midRange = sorted.filter((h: any) => Number(h.starRating) >= 3.5 && Number(h.starRating) < 4.5).slice(0, 3);
-        const luxury = sorted.filter((h: any) => Number(h.starRating) >= 4.5).slice(0, 3);
-        const fill = (preferred: any[], fallback: any[]) => (preferred.length >= 3 ? preferred : [...preferred, ...fallback.filter((x) => !preferred.includes(x))]).slice(0, 3).map(convert);
-        const mapped = {
-          budget: fill(budget, sorted),
-          midRange: fill(midRange, sorted.slice().sort((a: any, b: any) => Math.abs((Number(a.starRating) || 0) - 4) - Math.abs((Number(b.starRating) || 0) - 4))),
-          luxury: fill(luxury, sorted.slice().sort((a: any, b: any) => (Number(b.starRating) || 0) - (Number(a.starRating) || 0))),
-        };
+        const mappedHotels = hotels.map(convert);
+        const rooms = Math.max(1, Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2));
+        const accommodationText = String(breakdown.accommodation || "0").replace(/,/g, "");
+        const accommodationAmount = Number(accommodationText.match(/[0-9]+(?:\.[0-9]+)?/)?.[0] || 0);
+        const perRoomNightAllowance = accommodationNights > 0 ? accommodationAmount / accommodationNights / rooms : 0;
+        const tripCurrency = detectBaseCurrencyCode(breakdown.total || itinerary.budgetAmount);
+        const mapped = classifyAgodaHotelsByRoomBudget(mappedHotels, perRoomNightAllowance, tripCurrency);
         if (!cancelled) {
           setLiveHotelRecommendations(mapped);
           setHotelRateSource("agoda");
