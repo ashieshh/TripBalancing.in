@@ -33,6 +33,20 @@ create policy "Trip owners can update their trips"
 on public.trips for update to authenticated
 using ((select auth.uid()) = user_id)
 with check ((select auth.uid()) = user_id);
+create policy "Trip owners can read their trips"
+on public.trips for select to authenticated
+using ((select auth.uid()) = user_id);
+create policy "Accepted write buddies can read shared trips"
+on public.trips for select to authenticated
+using (
+  exists (
+    select 1 from public.buddy_invitations bi
+    where bi.trip_id = trips.id
+      and bi.status = 'accepted'
+      and bi.access_type = 'write'
+      and lower(bi.recipient_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
+);
 create policy "Accepted write buddies can update shared trip content"
 on public.trips for update to authenticated
 using (
