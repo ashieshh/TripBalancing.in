@@ -688,6 +688,7 @@ export default function App() {
       }
     } catch (err: any) {
       console.error("Failed to save itinerary:", err);
+      if (err instanceof TripRevisionConflictError && activeTripId) await reloadTripAfterConflict(activeTripId);
       setDataActionError(err?.message || "Your trip could not be saved. Please try again.");
     } finally {
       setSaving(false);
@@ -750,7 +751,13 @@ export default function App() {
       reviewModerationStatus: "pending" as const,
       reviewerEmail: user?.email || trip.itinerary.reviewerEmail
     };
-    const nextRevision = await persistTripUpdate(tripId, updatedItinerary, trip.revision ?? 1);
+    let nextRevision: number;
+    try {
+      nextRevision = await persistTripUpdate(tripId, updatedItinerary, trip.revision ?? 1);
+    } catch (error) {
+      if (error instanceof TripRevisionConflictError) await reloadTripAfterConflict(tripId);
+      throw error;
+    }
     setTrips(prev => prev.map(item => item.id === tripId ? { ...item, itinerary: updatedItinerary, revision: nextRevision } : item));
     if (activeTripId === tripId) setActiveItinerary(updatedItinerary);
   };
