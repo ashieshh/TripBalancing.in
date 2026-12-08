@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { BudgetBreakdown, LoggedExpense, Itinerary, HotelRecommend } from "../types";
 import { supabase } from "../lib/supabase";
-import { getLiveCrossRate, reconcileItineraryBudget } from "../utils/budgetCalculator";
+import { reconcileItineraryBudget } from "../utils/budgetCalculator";
 import { classifyAgodaHotelsByRoomBudget } from "../utils/hotelRecommendationTiers";
 
 interface BudgetBreakdownChartProps {

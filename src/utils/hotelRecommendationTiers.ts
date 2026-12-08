@@ -5,7 +5,6 @@ export interface BudgetTierHotel {
   dailyRate: number;
   rateCurrency?: string;
   reviewScore?: number;
-  [key: string]: unknown;
 }
 
 export interface BudgetHotelTiers<T extends BudgetTierHotel> {
