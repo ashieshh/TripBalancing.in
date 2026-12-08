@@ -8,6 +8,7 @@ import {
   Search, Sun, CloudSun, Cloud, CloudRain, Snowflake, CloudLightning, PlaneTakeoff, Clock, MessageCircle
 } from "lucide-react";
 import { Itinerary, TripRecord, LoggedExpense } from "../types";
+import { calculateExpenseSettlements, parseExpenseAmount } from "../utils/expenseSettlements";
 // Lazy-load heavier visual sub-components to optimize chunk size and page speed
 import DestinationWeather from "./DestinationWeather";
 import CameraCapture from "./CameraCapture";
@@ -709,8 +710,8 @@ export default function ItineraryView({
 
   // Add daily expense item
   const handleAddExpense = (dayNumber: number) => {
-    const amountNum = parseFloat(expenseAmount);
-    if (isNaN(amountNum) || amountNum <= 0) {
+    const amountNum = parseExpenseAmount(expenseAmount);
+    if (amountNum === null) {
       alert("Please enter a valid expense amount greater than 0.");
       return;
     }
@@ -770,30 +771,7 @@ export default function ItineraryView({
     return "$";
   };
 
-  const getCostSettlements = () => {
-    const balances = Object.fromEntries(splitParticipants.map((name) => [name, 0])) as Record<string, number>;
-    (itinerary.loggedExpenses || []).forEach((expense) => {
-      const payer = splitParticipants.includes(expense.paidBy || "") ? expense.paidBy! : splitParticipants[0];
-      const members = (expense.splitAmong || splitParticipants).filter((name) => splitParticipants.includes(name));
-      const sharedBy = members.length ? members : splitParticipants;
-      balances[payer] += expense.amount;
-      sharedBy.forEach((name) => { balances[name] -= expense.amount / sharedBy.length; });
-    });
-    const creditors = Object.entries(balances).filter(([, value]) => value > 0.005).map(([name, value]) => ({ name, value }));
-    const debtors = Object.entries(balances).filter(([, value]) => value < -0.005).map(([name, value]) => ({ name, value: -value }));
-    const settlements: Array<{ from: string; to: string; amount: number }> = [];
-    let creditorIndex = 0;
-    let debtorIndex = 0;
-    while (creditorIndex < creditors.length && debtorIndex < debtors.length) {
-      const amount = Math.min(creditors[creditorIndex].value, debtors[debtorIndex].value);
-      settlements.push({ from: debtors[debtorIndex].name, to: creditors[creditorIndex].name, amount });
-      creditors[creditorIndex].value -= amount;
-      debtors[debtorIndex].value -= amount;
-      if (creditors[creditorIndex].value < 0.005) creditorIndex++;
-      if (debtors[debtorIndex].value < 0.005) debtorIndex++;
-    }
-    return settlements;
-  };
+  const getCostSettlements = () => calculateExpenseSettlements(splitParticipants, itinerary.loggedExpenses || []);
 
   const buildSplitCostMessage = () => {
     const expenses = itinerary.loggedExpenses || [];
