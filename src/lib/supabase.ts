@@ -727,7 +727,8 @@ export const db = {
         budget_amount: itinerary.budgetAmount,
         travelers: itinerary.travelers,
         travel_style: itinerary.travelStyle,
-        itinerary
+        itinerary,
+        revision: expectedRevision + 1
       };
 
       const { data, error } = await supabase
