@@ -4477,7 +4477,7 @@ function validateFinalUserFacingItinerary(itinerary:any): string[] {
 
 /** Only defects that can make the visible journey impossible or expose internal copy block delivery. */
 function blockingFinalQualityErrors(errors:string[]):string[] {
-  const blocking=/(internal AI instruction leaked|before arrival\/check-in|after departure transfer|transfer to .+ after or at the visit time|overlapping activity times|Goa-specific fallback wording leaked|unexplained schedule gap|time-of-day label|morning label after noon|generic chef-menu placeholder|appetizer, snack or dessert as a primary meal|style is not meaningfully reflected|unverified hotel spa amenity|Nightlife itinerary lacks a named late-evening venue|outside (?:its |the )?(?:recommended|stated).*(?:window|time)|schedules .+ too late for)/i;
+  const blocking=/(internal AI instruction leaked|before arrival\/check-in|after departure transfer|transfer to .+ after or at the visit time|overlapping activity times|Goa-specific fallback wording leaked|unexplained schedule gap|time-of-day label|morning label after noon|generic chef-menu placeholder|appetizer, snack or dessert as a primary meal|style is not meaningfully reflected|unverified hotel spa amenity|Nightlife itinerary lacks a named late-evening venue|outside (?:the )?stated visit window|schedules .+ too late for)/i;
   return errors.filter((error)=>blocking.test(error));
 }
 

@@ -237,6 +237,8 @@ assert.doesNotMatch(serverSource,/DESTINATION_NIGHTLIFE_UNAVAILABLE/,'provider f
   assert.equal(departure?.distanceFromPreviousKm,undefined,'an unresolved FCO/CIA choice must not receive a numeric route distance');
   assert.equal(departure?.routeStatus,'Confirm booked airport','unresolved airport routes need an explicit confirmation status');
   assert.deepEqual(quality.blockingFinalQualityErrors(quality.validateFinalUserFacingItinerary(rome)),[],'Rome Nightlife regression must pass the final quality gate');
+assert.deepEqual(quality.blockingFinalQualityErrors(['day 2 schedules Tanah Lot Temple outside its recommended late-afternoon window']),[],'recommended visit-time preferences are advisory and must not reject an otherwise usable itinerary');
+assert.deepEqual(quality.blockingFinalQualityErrors(['day 2 schedules a venue outside the stated visit window']),['day 2 schedules a venue outside the stated visit window'],'an explicit stated visit window remains a blocking constraint');
 
   const colosseum=rome.placesToVisit.find(p=>/Colosseum/i.test(p.name));
   const colosseumActivity=all.find(a=>/Colosseum/i.test(`${a.title} ${a.location}`));
