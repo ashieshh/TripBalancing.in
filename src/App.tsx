@@ -226,6 +226,7 @@ export default function App() {
     return uniqueCountries.size;
   }, [trips]);
   const [tripsLoading, setTripsLoading] = useState(false);
+  const tripUpdateQueue = useRef(new Map<string, Promise<number>>());
   const [activeItinerary, setActiveItinerary] = useState<Itinerary | null>(null);
   const [activeTripId, setActiveTripId] = useState<string | null>(null);
   
@@ -631,12 +632,30 @@ export default function App() {
     trips.find((trip) => trip.id === tripId)?.revision ??
     sharedTrips.find((trip) => trip.id === tripId)?.revision ?? 1;
 
+  // Serialize this browser's own writes per trip. The database revision check
+  // still rejects any intervening write from another browser or collaborator.
+  const persistTripUpdate = (tripId: string, itinerary: Itinerary, initialRevision: number) => {
+    const previous = tripUpdateQueue.current.get(tripId);
+    const task = (previous ?? Promise.resolve(initialRevision)).then((revision) =>
+      db.updateTrip(tripId, itinerary, revision)
+    );
+    tripUpdateQueue.current.set(tripId, task);
+    void task.finally(() => {
+      if (tripUpdateQueue.current.get(tripId) === task) tripUpdateQueue.current.delete(tripId);
+    }).catch(() => undefined);
+    return task;
+  };
+
   const reloadTripAfterConflict = async (tripId: string) => {
-    const latest = await db.getTrip(tripId);
-    if (!latest) return;
-    setTrips((current) => current.map((trip) => trip.id === tripId ? latest : trip));
-    setSharedTrips((current) => current.map((trip) => trip.id === tripId ? latest : trip));
-    if (activeTripId === tripId) setActiveItinerary(latest.itinerary);
+    try {
+      const latest = await db.getTrip(tripId);
+      if (!latest) return;
+      setTrips((current) => current.map((trip) => trip.id === tripId ? latest : trip));
+      setSharedTrips((current) => current.map((trip) => trip.id === tripId ? latest : trip));
+      if (activeTripId === tripId) setActiveItinerary(latest.itinerary);
+    } catch (reloadError) {
+      console.warn("Could not reload the latest trip after a revision conflict:", reloadError);
+    }
   };
 
   // Save trip to Database
@@ -648,7 +667,7 @@ export default function App() {
     try {
       if (activeTripId) {
         // Update existing trip
-        const nextRevision = await db.updateTrip(activeTripId, activeItinerary, getLoadedTripRevision(activeTripId));
+        const nextRevision = await persistTripUpdate(activeTripId, activeItinerary, getLoadedTripRevision(activeTripId));
         setTrips((current) => current.map((trip) => trip.id === activeTripId ? { ...trip, revision: nextRevision } : trip));
         setSharedTrips((current) => current.map((trip) => trip.id === activeTripId ? { ...trip, revision: nextRevision } : trip));
         await fetchUserTrips();
@@ -689,7 +708,7 @@ export default function App() {
     };
 
     try {
-      const nextRevision = await db.updateTrip(tripId, updatedItinerary, tripToUpdate.revision ?? 1);
+      const nextRevision = await persistTripUpdate(tripId, updatedItinerary, tripToUpdate.revision ?? 1);
       
       // Update local state for immediate reactive UI update
       setTrips(prev => prev.map(t => t.id === tripId ? { 
@@ -731,7 +750,7 @@ export default function App() {
       reviewModerationStatus: "pending" as const,
       reviewerEmail: user?.email || trip.itinerary.reviewerEmail
     };
-    const nextRevision = await db.updateTrip(tripId, updatedItinerary, trip.revision ?? 1);
+    const nextRevision = await persistTripUpdate(tripId, updatedItinerary, trip.revision ?? 1);
     setTrips(prev => prev.map(item => item.id === tripId ? { ...item, itinerary: updatedItinerary, revision: nextRevision } : item));
     if (activeTripId === tripId) setActiveItinerary(updatedItinerary);
   };
@@ -744,8 +763,9 @@ export default function App() {
       return;
     }
 
+    setActiveItinerary(updatedItinerary);
     try {
-      const nextRevision = await db.updateTrip(tripId, updatedItinerary, getLoadedTripRevision(tripId));
+      const nextRevision = await persistTripUpdate(tripId, updatedItinerary, getLoadedTripRevision(tripId));
       
       // Update local state for immediate reactive UI update
       setTrips(prev => prev.map(t => t.id === tripId ? { ...t, itinerary: updatedItinerary, revision: nextRevision } : t));
