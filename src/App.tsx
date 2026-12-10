@@ -10,6 +10,7 @@ import TripForm from "./components/TripForm";
 import ThemeToggle from "./components/ThemeToggle";
 import type { LegalTab } from "./components/LegalAndSupportModal";
 import { BuddyInvitation } from "./types";
+import { isTripSavedById } from "./utils/tripSaveStatus";
 
 import ItineraryView from "./components/ItineraryView";
 import Dashboard from "./components/Dashboard";
@@ -807,8 +808,10 @@ export default function App() {
       setDeletingId(null);
     }
   };
-  // Check if active itinerary is already saved in loaded trips
-  const isCurrentlySaved = trips.some(t => t.id === activeTripId) || (activeItinerary && trips.some(t => t.destination === activeItinerary.destination && t.startDate === activeItinerary.startDate && t.endDate === activeItinerary.endDate));
+  // Only an explicit persisted trip ID means this itinerary is saved. Matching
+  // destination/dates is insufficient: separate plans may differ by travelers,
+  // budget, travel style, or other inputs and must remain independently saveable.
+  const isCurrentlySaved = isTripSavedById(activeTripId, trips);
 
   // If in shared read-only mode, render the public/shared view completely bypassing Auth
   if (isSharedMode) {
