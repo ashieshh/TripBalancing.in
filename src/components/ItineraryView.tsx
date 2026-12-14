@@ -8,7 +8,7 @@ import {
   Search, Sun, CloudSun, Cloud, CloudRain, Snowflake, CloudLightning, PlaneTakeoff, Clock, MessageCircle
 } from "lucide-react";
 import { Itinerary, TripRecord, LoggedExpense } from "../types";
-import { calculateExpenseSettlements, parseExpenseAmount, sumValidExpenseAmounts } from "../utils/expenseSettlements";
+import { calculateExpenseSettlements, calculateExpenseSummary, parseExpenseAmount } from "../utils/expenseSettlements";
 // Lazy-load heavier visual sub-components to optimize chunk size and page speed
 import DestinationWeather from "./DestinationWeather";
 import CameraCapture from "./CameraCapture";
@@ -775,8 +775,9 @@ export default function ItineraryView({
 
   const buildSplitCostMessage = () => {
     const expenses = itinerary.loggedExpenses || [];
-    const total = sumValidExpenseAmounts(expenses);
-    const settlements = getCostSettlements();
+    const summary = calculateExpenseSummary(splitParticipants, expenses);
+    const total = summary.total;
+    const settlements = summary.settlements;
     const lines = [
       `*TripBalancing – ${itinerary.destination} Expense Settlement*`,
       "",
