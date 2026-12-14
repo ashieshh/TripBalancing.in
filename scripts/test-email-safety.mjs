@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-for (const key of ["BREVO_API_KEY", "BREVO_SMTP_USER", "BREVO_SMTP_PASS"]) delete process.env[key];
+for (const key of ["BREVO_API_KEY", "SMTP_USER", "SMTP_PASS"]) delete process.env[key];
 process.env.NODE_ENV = "production";
 const {
   sendBrevoEmail,
