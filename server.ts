@@ -1,4 +1,5 @@
 import express from "express";
+import { createInMemoryRateLimiter } from "./server/requestRateLimiter";
 import path from "path";
 import dotenv from "dotenv";
 import { createServer as createViteServer } from "vite";
@@ -26,6 +27,9 @@ import { getAgodaStatus, searchAgodaHotels, warmAgodaCityIndex } from "./src/ser
 dotenv.config();
 
 const app = express();
+// Render places one trusted reverse proxy in front of the service. Restrict trust
+// to that hop so req.ip reflects the client address used by the rate limiters.
+app.set("trust proxy", 1);
 const PORT = 3000;
 
 // Initialize Server-Side Supabase Admin Client
@@ -229,6 +233,30 @@ app.use(express.json({
     }
   }
 }));
+
+// Per-IP protection for public endpoints that can trigger third-party lookups
+// or AI requests. Limits are intentionally generous for normal trip planning.
+const locationSuggestionsRateLimit = createInMemoryRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 60,
+  message: "Too many location searches. Please wait a minute and try again."
+});
+const validateLocationsRateLimit = createInMemoryRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 20,
+  message: "Too many location validations. Please wait a minute and try again."
+});
+const geocodeRateLimit = createInMemoryRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 30,
+  message: "Too many geocoding requests. Please wait a minute and try again."
+});
+const weatherRateLimit = createInMemoryRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 10,
+  message: "Too many weather requests. Please wait a minute and try again."
+});
+
 
 // In-memory caches to optimize speed and avoid redundant API requests
 interface CacheEntry {
@@ -788,14 +816,14 @@ async function searchLocationSuggestions(query: string): Promise<LocationSuggest
   return unique.map(({ score, ...item }) => item);
 }
 
-app.get("/api/location-suggestions", async (req, res) => {
+app.get("/api/location-suggestions", locationSuggestionsRateLimit, async (req, res) => {
   const q = String(req.query?.q || "").trim();
   if (q.length < 2) return res.json({ suggestions: [] });
   const suggestions = await searchLocationSuggestions(q);
   return res.json({ suggestions });
 });
 
-app.post("/api/validate-locations", async (req, res) => {
+app.post("/api/validate-locations", validateLocationsRateLimit, async (req, res) => {
   const origin = String(req.body?.origin || "").trim();
   const destination = String(req.body?.destination || "").trim();
   if (!origin || !destination) {
@@ -7423,7 +7451,7 @@ Return the response in strict JSON format.`;
 // Geocoding Endpoint
 // Uses the existing multi-provider geocoder (Open-Meteo -> Nominatim -> Gemini).
 // Never substitutes a different city's coordinates when every provider fails.
-app.post("/api/geocode", async (req, res) => {
+app.post("/api/geocode", geocodeRateLimit, async (req, res) => {
   try {
     const { destination } = req.body;
     if (!destination) {
@@ -7780,7 +7808,7 @@ app.get("/api/exchange-rates", async (req, res) => {
 });
 
 // AI 7-Day Weather Forecast Endpoint with Google Search Grounding
-app.post("/api/weather", async (req, res) => {
+app.post("/api/weather", weatherRateLimit, async (req, res) => {
   try {
     const { destination } = req.body;
     if (!destination) {
