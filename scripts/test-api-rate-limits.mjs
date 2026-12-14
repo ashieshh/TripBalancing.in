@@ -9,16 +9,16 @@ const limiter = createInMemoryRateLimiter({
   now: () => now,
 });
 
-function invoke(ip: string) {
-  const headers: Record<string, string> = {};
+function invoke(ip) {
+  const headers = {};
   let statusCode = 200;
-  let body: any;
+  let body;
   let nextCalled = false;
-  const req: any = { ip, socket: { remoteAddress: ip } };
-  const res: any = {
-    setHeader(name: string, value: string) { headers[name] = value; },
-    status(code: number) { statusCode = code; return this; },
-    json(value: any) { body = value; return this; },
+  const req = { ip, socket: { remoteAddress: ip } };
+  const res = {
+    setHeader(name, value) { headers[name] = value; },
+    status(code) { statusCode = code; return this; },
+    json(value) { body = value; return this; },
   };
   limiter(req, res, () => { nextCalled = true; });
   return { headers, statusCode, body, nextCalled };
