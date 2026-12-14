@@ -8,7 +8,7 @@ import {
   Search, Sun, CloudSun, Cloud, CloudRain, Snowflake, CloudLightning, PlaneTakeoff, Clock, MessageCircle
 } from "lucide-react";
 import { Itinerary, TripRecord, LoggedExpense } from "../types";
-import { calculateExpenseSettlements, calculateExpenseSummary, parseExpenseAmount } from "../utils/expenseSettlements";
+import { calculateExpenseSettlements, calculateExpenseSummary, calculateExpenseDayTotal, parseExpenseAmount } from "../utils/expenseSettlements";
 // Lazy-load heavier visual sub-components to optimize chunk size and page speed
 import DestinationWeather from "./DestinationWeather";
 import CameraCapture from "./CameraCapture";
@@ -1834,10 +1834,7 @@ export default function ItineraryView({
                             <div className="flex items-center gap-3">
                               {/* Total Spent for Day */}
                               <span className="text-xs font-black text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 border border-slate-150 dark:border-slate-850 px-2.5 py-1 rounded-xl">
-                                Day Total: {getCurrencySymbol()}{(itinerary.loggedExpenses || [])
-                                  .filter(e => e.dayNumber === day.dayNumber)
-                                  .reduce((acc, curr) => acc + curr.amount, 0)
-                                  .toFixed(2)}
+                                Day Total: {getCurrencySymbol()}{calculateExpenseDayTotal(splitParticipants, itinerary.loggedExpenses || [], day.dayNumber)}
                               </span>
 
                               {/* Toggle Form Button */}
@@ -1892,7 +1889,7 @@ export default function ItineraryView({
                                           {highlightText(exp.category, searchQuery)}
                                         </span>
                                         <span className="text-xs font-black text-slate-800 dark:text-slate-200">
-                                          {getCurrencySymbol()}{exp.amount.toFixed(2)}
+                                          {getCurrencySymbol()}{parseExpenseAmount(String(exp.amount))?.toFixed(2) ?? "Invalid amount"}
                                         </span>
                                       </div>
                                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
