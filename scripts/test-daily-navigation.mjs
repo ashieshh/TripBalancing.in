@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { buildDailyDirectionsUrl } from "../src/utils/dailyNavigation.ts";
+assert.equal(buildDailyDirectionsUrl([], "Jaipur"), null);
+assert.equal(buildDailyDirectionsUrl([{ title: "Amber Fort" }], "Jaipur"), null, "titles must not be guessed as locations");
+assert.equal(buildDailyDirectionsUrl([{ location: "Lunch" }, { location: "Return to hotel" }], "Jaipur"), null);
+const single = new URL(buildDailyDirectionsUrl([{ location: "Hawa Mahal" }], "Jaipur"));
+assert.equal(single.pathname, "/maps/search/");
+assert.equal(single.searchParams.get("query"), "Hawa Mahal, Jaipur");
+const route = new URL(buildDailyDirectionsUrl([{ location: "Hawa Mahal" }, { location: "City Palace" }, { location: "Jantar Mantar" }], "Jaipur"));
+assert.equal(route.pathname, "/maps/dir/");
+assert.equal(route.searchParams.get("origin"), "Hawa Mahal, Jaipur");
+assert.equal(route.searchParams.get("destination"), "Jantar Mantar, Jaipur");
+assert.equal(route.searchParams.get("waypoints"), "City Palace, Jaipur");
+assert.equal(route.searchParams.get("travelmode"), "walking");
+console.log("Daily navigation tests passed.");
