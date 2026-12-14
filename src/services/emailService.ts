@@ -170,7 +170,7 @@ function safeEmailUrl(value: string, fallback = "https://tripbalancing.in"): str
 }
 
 function safeEmailSubject(value: string): string {
-  return String(value || "").replace(/[\\r\\n]+/g, " ").replace(/\\s{2,}/g, " ").trim().slice(0, 180);
+  return String(value || "").replace(/[\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 180);
 }
 
 function escapeHtml(value: string): string {
@@ -543,7 +543,7 @@ export function generateSupportTicketEmail(data: {
   const userEmail = escapeHtml(data.userEmail);
   const ticketRef = escapeHtml(data.ticketRef);
   const subjectText = escapeHtml(data.subjectText);
-  const messageText = escapeHtml(data.messageText).replace(/\\r?\\n/g, "<br />");
+  const messageText = escapeHtml(data.messageText).replace(/\r?\n/g, "<br />");
 
   const html = `
     ${COMMON_HEADER}
