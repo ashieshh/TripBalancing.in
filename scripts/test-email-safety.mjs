@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import {
+for (const key of ["BREVO_API_KEY", "BREVO_SMTP_USER", "BREVO_SMTP_PASS"]) delete process.env[key];
+process.env.NODE_ENV = "production";
+const {
+  sendBrevoEmail,
   generateWelcomeEmail,
   generateBuddyInviteEmail,
   generateReviewNotificationEmail,
@@ -10,7 +13,7 @@ import {
   generateRefundApprovedEmail,
   generateRefundRejectedEmail,
   generateSupportTicketEmail,
-} from "../src/services/emailService.ts";
+} = await import("../src/services/emailService.ts");
 
 const hostile = '<img src=x onerror="alert(1)">';
 const assertEscaped = (label, result) => {
@@ -64,5 +67,10 @@ const source = await readFile(new URL("../src/services/emailService.ts", import.
 assert.match(source, /if \(process\.env\.NODE_ENV === "production"\)\s*\{\s*throw new Error\("Email delivery is unavailable/i,
   "production must reject missing Brevo credentials instead of returning simulated success");
 assert.match(source, /simulated:\s*true/, "development simulation must remain explicitly labelled");
+await assert.rejects(
+  sendBrevoEmail({ to: "test@example.com", subject: "Test", html: "<p>Test</p>" }),
+  /Email delivery is unavailable/,
+  "production must reject email dispatch when no provider credentials are configured"
+);
 
 console.log("Email template safety checks passed (all templates, unsafe URL rejection, subject normalization, and production delivery guard).");
