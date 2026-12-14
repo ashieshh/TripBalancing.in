@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { calculateExpenseSettlements, calculateExpenseSummary, parseExpenseAmount } from "../src/utils/expenseSettlements.ts";
+import { calculateExpenseSettlements, calculateExpenseSummary, calculateExpenseDayTotal, parseExpenseAmount } from "../src/utils/expenseSettlements.ts";
 
 const settle = (participants, expenses) => calculateExpenseSettlements(participants, expenses);
 assert.equal(parseExpenseAmount("125.50"), 125.5);
@@ -24,6 +24,12 @@ assert.equal(calculateExpenseSummary(["A", "B"], [
   expense(Infinity, "A", ["A", "B"])
 ]).total, "12.51", "message totals must include only expenses accepted by settlements");
 assert.equal(calculateExpenseSummary(["A", "B"], []).total, "0.00");
+assert.equal(calculateExpenseDayTotal(["A", "B"], [
+  expense(10.01, "A", ["A", "B"]),
+  { ...expense(2.5, "A", ["A", "B"]), dayNumber: 2 },
+  { ...expense(1.234, "A", ["A", "B"]), dayNumber: 1 }
+], 1), "10.01", "day totals must exclude other days and invalid legacy amounts");
+
 assert.equal(calculateExpenseSummary(["A", "B"], [
   expense(90071992547409.91, "A", ["B"]),
   expense(0.01, "A", ["B"])
