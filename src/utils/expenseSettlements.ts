@@ -1,8 +1,21 @@
 import { LoggedExpense } from "../types";
 
+/**
+ * Parse a user-entered currency amount into a two-decimal number.
+ * BigInt keeps the cents bound exact and rejects values that cannot be
+ * represented safely by the integer-cent settlement engine.
+ */
 export function parseExpenseAmount(input: string): number | null {
-  const amount = Number(input.trim());
-  return Number.isFinite(amount) && amount > 0 ? amount : null;
+  const value = input.trim();
+  const match = /^(?:\\+)?(?:(\\d+)(?:\\.(\\d{0,2}))?|\\.(\\d{1,2}))$/.exec(value);
+  if (!match) return null;
+
+  const whole = match[1] || "0";
+  const fraction = match[2] ?? match[3] ?? "";
+  const cents = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+  if (cents <= 0n || cents > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+
+  return Number(cents) / 100;
 }
 
 export interface ExpenseSettlement {
@@ -23,8 +36,14 @@ export function calculateExpenseSettlements(
   for (const expense of expenses) {
     const amount = Number(expense.amount);
     if (!Number.isFinite(amount) || amount <= 0) continue;
-    const totalCents = Math.round(amount * 100);
-    if (!Number.isSafeInteger(totalCents) || totalCents <= 0) continue;
+    const scaledCents = amount * 100;
+    const totalCents = Math.round(scaledCents);
+    // Reject legacy values with fractional cents and values outside safe integer math.
+    if (
+      !Number.isSafeInteger(totalCents) ||
+      totalCents <= 0 ||
+      Math.abs(scaledCents - totalCents) > 1e-7
+    ) continue;
 
     const payer = names.includes(expense.paidBy || "") ? expense.paidBy! : names[0];
     const selected = [...new Set((expense.splitAmong || names).filter((name) => names.includes(name)))];
@@ -32,11 +51,19 @@ export function calculateExpenseSettlements(
     const baseShare = Math.floor(totalCents / sharedBy.length);
     let remainder = totalCents - baseShare * sharedBy.length;
 
-    balances.set(payer, balances.get(payer)! + totalCents);
+    // Apply each expense atomically so cumulative legacy data cannot overflow cents.
+    const nextBalances = new Map(balances);
+    nextBalances.set(payer, nextBalances.get(payer)! + totalCents);
+    let safe = Number.isSafeInteger(nextBalances.get(payer));
     for (const member of sharedBy) {
       const share = baseShare + (remainder > 0 ? 1 : 0);
       if (remainder > 0) remainder--;
-      balances.set(member, balances.get(member)! - share);
+      const nextBalance = nextBalances.get(member)! - share;
+      if (!Number.isSafeInteger(nextBalance)) safe = false;
+      nextBalances.set(member, nextBalance);
+    }
+    if (safe) {
+      for (const [name, cents] of nextBalances) balances.set(name, cents);
     }
   }
 
