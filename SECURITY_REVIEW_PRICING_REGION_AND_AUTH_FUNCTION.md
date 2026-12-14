@@ -89,7 +89,7 @@ Supabase's current security checks report leaked-password protection disabled. E
 5. **Function hardening:** Update only `public.handle_new_tripbalancing_user()` search-path and metadata handling; do not alter `public.rls_auto_enable()` body.
 6. **Tests:** Cover conflicting metadata (`US` + `IN`), invalid country codes, self-declared India vs verified billing country, null/OAuth signup, duplicate concurrent first assignment, trigger insert/upsert, and no change to plan entitlements.
 7. **Auth setting:** Enable leaked-password protection separately and verify sign-up/password-change behavior, if available without a paid upgrade.
-8. **Review:** Keep migrations and application changes separate from PR #35 until tests and review are complete. No production migration, PR merge, or deployment is implied.
+8. **Review:** PR #35 was merged on 2026-12-04. This pricing-region hardening is a separate follow-up and does not imply applying a migration or changing production. No billing-country verification is introduced by accepting a syntactically valid ISO code.
 
 ## 5. Explicit non-actions
 
@@ -98,7 +98,7 @@ Supabase's current security checks report leaked-password protection disabled. E
 - No Auth setting was changed.
 - No production code, database, or website was modified.
 - No paid Supabase branch, project, or other paid resource was created.
-- PR #35 remains open and unmerged.
+- PR #35 was merged on 2026-12-04; this review's proposed pricing-region remediation was not part of that merge.
 
 ## 6. Source files reviewed
 
@@ -107,3 +107,16 @@ Supabase's current security checks report leaked-password protection disabled. E
 - `server.ts` — region read/setup, order creation, and payment verification handlers.
 - `STEP5B_ACCOUNT_REGION_PRICING.sql` — region columns, check constraint, and Auth trigger definition.
 - Live function definitions and current Supabase security findings were inspected read-only.
+
+
+## 7. Follow-up implementation note (draft PR)
+
+The follow-up branch `fix/pricing-region-trigger-hardening` implements the limited code-level safeguards proposed above:
+- Signup trigger derives `pricing_region` only from a validated ISO 3166-1 alpha-2 `country_code`; it ignores the separate user-editable `pricing_region` metadata.
+- The trigger uses `SET search_path = ''` and schema-qualified table references.
+- Server-side region setup validates ISO country codes and uses an atomic first-write condition.
+- The server derives pricing from the saved country code rather than trusting the stored region field.
+- Signup no longer sends a separate `pricing_region` metadata field.
+- Disposable PostgreSQL tests cover conflicting metadata, invalid codes, valid India derivation, profile creation/upsert and the empty function search path.
+
+**Important limitation:** This does not verify a person's billing country. It only validates the format and membership of a self-declared country code. Billing-country eligibility remains unresolved until an authoritative source or manual verification process is chosen.

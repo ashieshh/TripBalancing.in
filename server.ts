@@ -1,4 +1,5 @@
 import express from "express";
+import { normalizeIsoCountryCode } from "./src/utils/isoCountryCodes";
 import { createInMemoryRateLimiter } from "./server/requestRateLimiter";
 import path from "path";
 import dotenv from "dotenv";
@@ -1220,31 +1221,35 @@ async function getAccountPricingRegion(userId: string): Promise<PricingRegion | 
   if (!supabaseAdmin) return null;
   const { data, error } = await supabaseAdmin
     .from('user_profiles')
-    .select('pricing_region,country_code')
+    .select('country_code')
     .eq('id', userId)
     .maybeSingle();
   if (error) {
     console.warn('[Pricing Region] Could not read profile region:', error.message);
     return null;
   }
-  // India is the only INR region. Missing, malformed or non-India country data
-  // defaults to USD so a country selection is never required to start checkout.
-  if (data?.country_code === 'IN') return 'IN';
-  return 'INTL';
+  const countryCode = normalizeIsoCountryCode(data?.country_code);
+  // Preserve the existing USD fallback for legacy accounts without a valid
+  // country code; only a validated IN code selects INR.
+  if (!countryCode) return 'INTL';
+  // Country code is the single source of region derivation. The separate
+  // pricing_region field and user-editable Auth metadata are never authoritative.
+  return countryCode === 'IN' ? 'IN' : 'INTL';
 }
 
 app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
   try {
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
+    if (!supabaseAdmin) return res.status(503).json({ error: 'Account service is unavailable.' });
     const region = await getAccountPricingRegion(paymentUser.id);
-    if (!region) return res.status(503).json({ error: 'Unable to read account pricing. Please try again.' });
-    const { data: profile } = supabaseAdmin
-      ? await supabaseAdmin.from('user_profiles').select('country_code').eq('id', paymentUser.id).maybeSingle()
-      : { data: null as any };
+    const { data: profile, error } = await supabaseAdmin
+      .from('user_profiles').select('country_code').eq('id', paymentUser.id).maybeSingle();
+    if (error) throw error;
+    const countryCode = normalizeIsoCountryCode(profile?.country_code);
     return res.json({
       pricingRegion: region,
-      countryCode: profile?.country_code || null,
-      currency: region === 'IN' ? 'INR' : 'USD',
+      countryCode,
+      currency: region === 'IN' ? 'INR' : region === 'INTL' ? 'USD' : null,
       needsSetup: false
     });
   } catch (error) {
@@ -1256,29 +1261,35 @@ app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
 app.post('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
   try {
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
-    const suppliedCountryCode = String(req.body?.countryCode || '').trim().toUpperCase();
-    const countryCode = /^[A-Z]{2}$/.test(suppliedCountryCode) ? suppliedCountryCode : null;
+    const countryCode = normalizeIsoCountryCode(req.body?.countryCode);
+    if (!countryCode) return res.status(400).json({ error: 'Enter a valid ISO 3166-1 alpha-2 country code.' });
     const requested: PricingRegion = countryCode === 'IN' ? 'IN' : 'INTL';
     if (!supabaseAdmin) return res.status(503).json({ error: 'Account service is unavailable.' });
 
-    const existing = await getAccountPricingRegion(paymentUser.id);
-    if (existing) {
-      return res.status(409).json({ error: 'Your account pricing region is already set.', pricingRegion: existing });
-    }
-
-    const { error } = await supabaseAdmin
+    // Atomic first-write: concurrent requests cannot replace a previously saved country.
+    const { data: updated, error } = await supabaseAdmin
       .from('user_profiles')
       .update({
         pricing_region: requested,
         country_code: countryCode,
         updated_at: new Date().toISOString()
       })
-      .eq('id', paymentUser.id);
+      .eq('id', paymentUser.id)
+      .is('country_code', null)
+      .select('id')
+      .maybeSingle();
     if (error) throw error;
+    if (!updated) {
+      const existing = await getAccountPricingRegion(paymentUser.id);
+      return res.status(409).json({
+        error: 'Your account country is already set.',
+        pricingRegion: existing
+      });
+    }
     return res.json({ pricingRegion: requested, countryCode, currency: requested === 'IN' ? 'INR' : 'USD' });
   } catch (error: any) {
     console.error('[Pricing Region] Setup failed:', error);
-    return res.status(500).json({ error: error?.message || 'Unable to save account pricing region.' });
+    return res.status(500).json({ error: 'Unable to save account pricing region.' });
   }
 });
 

@@ -338,7 +338,6 @@ export const db = {
           data: {
             full_name: fullName,
             country_code: normalizedCountryCode,
-            pricing_region: normalizedCountryCode === 'IN' ? 'IN' : 'INTL',
           }
         }
       });
