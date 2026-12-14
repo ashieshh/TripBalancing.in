@@ -7,7 +7,7 @@ import { LoggedExpense } from "../types";
  */
 export function parseExpenseAmount(input: string): number | null {
   const value = input.trim();
-  const match = /^(?:\\+)?(?:(\\d+)(?:\\.(\\d{0,2}))?|\\.(\\d{1,2}))$/.exec(value);
+  const match = /^(?:\+)?(?:(\d+)(?:\.(\d{0,2}))?|\.(\d{1,2}))$/.exec(value);
   if (!match) return null;
 
   const whole = match[1] || "0";
