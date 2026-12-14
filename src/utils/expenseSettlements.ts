@@ -19,24 +19,19 @@ export function parseExpenseAmount(input: string): number | null {
   return Number(cents) / 100;
 }
 
-/**
- * Sum only amounts accepted by the same currency-cent rules as settlements.
- * A decimal string keeps the displayed total exact even when many valid
- * expenses together exceed Number.MAX_SAFE_INTEGER cents.
- */
-export function sumValidExpenseAmounts(expenses: LoggedExpense[]): string {
-  let totalCents = 0n;
+function getSafeExpenseCents(amount: unknown): number | null {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) return null;
 
-  for (const expense of expenses) {
-    const amount = parseExpenseAmount(String(expense.amount));
-    if (amount === null) continue;
+  const scaledCents = numericAmount * 100;
+  const totalCents = Math.round(scaledCents);
+  if (
+    !Number.isSafeInteger(totalCents) ||
+    totalCents <= 0 ||
+    Math.abs(scaledCents - totalCents) > 1e-7
+  ) return null;
 
-    const cents = Math.round(amount * 100);
-    if (!Number.isSafeInteger(cents) || cents <= 0) continue;
-    totalCents += BigInt(cents);
-  }
-
-  return `${totalCents / 100n}.${(totalCents % 100n).toString().padStart(2, "0")}`;
+  return totalCents;
 }
 
 export interface ExpenseSettlement {
@@ -45,26 +40,30 @@ export interface ExpenseSettlement {
   amount: number;
 }
 
-export function calculateExpenseSettlements(
+export interface ExpenseSummary {
+  /** Exact decimal total for all expenses actually included in settlement. */
+  total: string;
+  settlements: ExpenseSettlement[];
+}
+
+/**
+ * Calculate the displayed expense total and settlements from one shared,
+ * validated pass. This keeps ignored legacy entries and overflow-rejected
+ * entries out of both figures.
+ */
+export function calculateExpenseSummary(
   participants: string[],
   expenses: LoggedExpense[]
-): ExpenseSettlement[] {
+): ExpenseSummary {
   const names = [...new Set(participants.map((name) => name.trim()).filter(Boolean))];
-  if (!names.length) return [];
+  if (!names.length) return { total: "0.00", settlements: [] };
 
   const balances = new Map<string, number>(names.map((name) => [name, 0]));
+  let acceptedTotalCents = 0n;
 
   for (const expense of expenses) {
-    const amount = Number(expense.amount);
-    if (!Number.isFinite(amount) || amount <= 0) continue;
-    const scaledCents = amount * 100;
-    const totalCents = Math.round(scaledCents);
-    // Reject legacy values with fractional cents and values outside safe integer math.
-    if (
-      !Number.isSafeInteger(totalCents) ||
-      totalCents <= 0 ||
-      Math.abs(scaledCents - totalCents) > 1e-7
-    ) continue;
+    const totalCents = getSafeExpenseCents(expense.amount);
+    if (totalCents === null) continue;
 
     const payer = names.includes(expense.paidBy || "") ? expense.paidBy! : names[0];
     const selected = [...new Set((expense.splitAmong || names).filter((name) => names.includes(name)))];
@@ -85,6 +84,7 @@ export function calculateExpenseSettlements(
     }
     if (safe) {
       for (const [name, cents] of nextBalances) balances.set(name, cents);
+      acceptedTotalCents += BigInt(totalCents);
     }
   }
 
@@ -113,5 +113,13 @@ export function calculateExpenseSettlements(
     if (debtors[debtorIndex].cents === 0) debtorIndex++;
   }
 
-  return settlements;
+  const total = \`\${acceptedTotalCents / 100n}.\${(acceptedTotalCents % 100n).toString().padStart(2, "0")}\`;
+  return { total, settlements };
+}
+
+export function calculateExpenseSettlements(
+  participants: string[],
+  expenses: LoggedExpense[]
+): ExpenseSettlement[] {
+  return calculateExpenseSummary(participants, expenses).settlements;
 }
