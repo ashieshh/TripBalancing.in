@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { calculateExpenseSettlements, parseExpenseAmount, sumValidExpenseAmounts } from "../src/utils/expenseSettlements.ts";
+import { calculateExpenseSettlements, calculateExpenseSummary, parseExpenseAmount } from "../src/utils/expenseSettlements.ts";
 
 const settle = (participants, expenses) => calculateExpenseSettlements(participants, expenses);
 assert.equal(parseExpenseAmount("125.50"), 125.5);
@@ -15,19 +15,19 @@ for (const invalid of [
 }
 assert.equal(parseExpenseAmount("90071992547409.91"), Number.MAX_SAFE_INTEGER / 100);
 const expense = (amount, paidBy, splitAmong) => ({ id: "e1", dayNumber: 1, category: "Food", amount, description: "Test", paidBy, splitAmong });
-assert.equal(sumValidExpenseAmounts([
+assert.equal(calculateExpenseSummary(["A", "B"], [
   expense(10.01, "A", ["A", "B"]),
   expense(2.5, "A", ["A", "B"]),
   expense(0.001, "A", ["A", "B"]),
   expense(1.234, "A", ["A", "B"]),
   expense(-5, "A", ["A", "B"]),
   expense(Infinity, "A", ["A", "B"])
-]), "12.51", "message totals must include only valid currency-cent expenses");
-assert.equal(sumValidExpenseAmounts([]), "0.00");
-assert.equal(sumValidExpenseAmounts([
-  expense(90071992547409.91, "A", ["A", "B"]),
-  expense(0.01, "A", ["A", "B"])
-]), "90071992547410.00", "aggregate totals must remain exact beyond the safe-integer cents range");
+]).total, "12.51", "message totals must include only expenses accepted by settlements");
+assert.equal(calculateExpenseSummary(["A", "B"], []).total, "0.00");
+assert.equal(calculateExpenseSummary(["A", "B"], [
+  expense(90071992547409.91, "A", ["B"]),
+  expense(0.01, "A", ["B"])
+]).total, "90071992547409.91", "overflow-rejected expenses must be excluded from the displayed total");
 
 
 assert.deepEqual(settle(["A", "B"], [expense(100, "A", ["A", "B"])]), [{ from: "B", to: "A", amount: 50 }]);
