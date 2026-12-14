@@ -8,7 +8,7 @@ import {
   Search, Sun, CloudSun, Cloud, CloudRain, Snowflake, CloudLightning, PlaneTakeoff, Clock, MessageCircle
 } from "lucide-react";
 import { Itinerary, TripRecord, LoggedExpense } from "../types";
-import { calculateExpenseSettlements, parseExpenseAmount } from "../utils/expenseSettlements";
+import { calculateExpenseSettlements, calculateExpenseSummary, parseExpenseAmount } from "../utils/expenseSettlements";
 // Lazy-load heavier visual sub-components to optimize chunk size and page speed
 import DestinationWeather from "./DestinationWeather";
 import CameraCapture from "./CameraCapture";
@@ -775,18 +775,19 @@ export default function ItineraryView({
 
   const buildSplitCostMessage = () => {
     const expenses = itinerary.loggedExpenses || [];
-    const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
-    const settlements = getCostSettlements();
+    const summary = calculateExpenseSummary(splitParticipants, expenses);
+    const total = summary.total;
+    const settlements = summary.settlements;
     const lines = [
       `*TripBalancing – ${itinerary.destination} Expense Settlement*`,
       "",
-      `Total spent: ${getCurrencySymbol()}${total.toFixed(2)}`,
+      `Total spent: ${getCurrencySymbol()}${total}`,
       `Travelers: ${splitParticipants.join(", ")}`,
       "",
       "*Final settlement:*",
       ...(settlements.length
         ? settlements.map((item) => `${item.from} pays ${item.to}: ${getCurrencySymbol()}${item.amount.toFixed(2)}`)
-        : [expenses.length ? "Everyone is settled up." : "No expenses have been added yet."]),
+        : [total === "0.00" ? "No valid expenses have been recorded yet." : "Everyone is settled up."]),
       "",
       "Calculated with TripBalancing.in"
     ];
