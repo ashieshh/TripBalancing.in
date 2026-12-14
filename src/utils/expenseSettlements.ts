@@ -11,6 +11,7 @@ export function parseExpenseAmount(input: string): number | null {
   if (!match) return null;
 
   const whole = match[1] || "0";
+  if (whole.length > 14) return null;
   const fraction = match[2] ?? match[3] ?? "";
   const cents = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
   if (cents <= 0n || cents > BigInt(Number.MAX_SAFE_INTEGER)) return null;
