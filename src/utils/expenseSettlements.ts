@@ -7,7 +7,7 @@ import { LoggedExpense } from "../types";
  */
 export function parseExpenseAmount(input: string): number | null {
   const value = input.trim();
-  const match = /^(?:\+)?(?:(\d+)(?:\.(\d{0,2}))?|\.(\d{1,2}))$/.exec(value);
+  const match = /^(?:\\+)?(?:(\\d+)(?:\\.(\\d{0,2}))?|\\.(\\d{1,2}))$/.exec(value);
   if (!match) return null;
 
   const whole = match[1] || "0";
@@ -17,6 +17,26 @@ export function parseExpenseAmount(input: string): number | null {
   if (cents <= 0n || cents > BigInt(Number.MAX_SAFE_INTEGER)) return null;
 
   return Number(cents) / 100;
+}
+
+/**
+ * Sum only amounts accepted by the same currency-cent rules as settlements.
+ * A decimal string keeps the displayed total exact even when many valid
+ * expenses together exceed Number.MAX_SAFE_INTEGER cents.
+ */
+export function sumValidExpenseAmounts(expenses: LoggedExpense[]): string {
+  let totalCents = 0n;
+
+  for (const expense of expenses) {
+    const amount = parseExpenseAmount(String(expense.amount));
+    if (amount === null) continue;
+
+    const cents = Math.round(amount * 100);
+    if (!Number.isSafeInteger(cents) || cents <= 0) continue;
+    totalCents += BigInt(cents);
+  }
+
+  return `${totalCents / 100n}.${(totalCents % 100n).toString().padStart(2, "0")}`;
 }
 
 export interface ExpenseSettlement {
