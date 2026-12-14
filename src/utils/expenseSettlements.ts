@@ -113,7 +113,7 @@ export function calculateExpenseSummary(
     if (debtors[debtorIndex].cents === 0) debtorIndex++;
   }
 
-  const total = \`\${acceptedTotalCents / 100n}.\${(acceptedTotalCents % 100n).toString().padStart(2, "0")}\`;
+  const total = String(acceptedTotalCents / 100n) + "." + (acceptedTotalCents % 100n).toString().padStart(2, "0");
   return { total, settlements };
 }
 
