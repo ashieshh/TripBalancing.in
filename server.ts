@@ -1238,10 +1238,10 @@ async function getAccountPricingRegion(userId: string): Promise<PricingRegion | 
 app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
   try {
     const paymentUser = (req as any).paymentUser as { id: string; email: string };
+    if (!supabaseAdmin) return res.status(503).json({ error: 'Account service is unavailable.' });
     const region = await getAccountPricingRegion(paymentUser.id);
-    const { data: profile, error } = supabaseAdmin
-      ? await supabaseAdmin.from('user_profiles').select('country_code').eq('id', paymentUser.id).maybeSingle()
-      : { data: null as any, error: null };
+    const { data: profile, error } = await supabaseAdmin
+      .from('user_profiles').select('country_code').eq('id', paymentUser.id).maybeSingle();
     if (error) throw error;
     const countryCode = normalizeIsoCountryCode(profile?.country_code);
     return res.json({
