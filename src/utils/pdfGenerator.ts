@@ -2,6 +2,7 @@ import { Itinerary, HotelRecommend } from "../types";
 import { reconcileItineraryBudget } from "./budgetCalculator";
 import { findKnownAttractionClosureConflicts } from "./attractionCalendar";
 import QRCode from "qrcode";
+import { buildDailyDirectionsUrl } from "./dailyNavigation";
 
 // Helper to load QR code or fall back
 const loadImgUrlBase64 = (url: string): Promise<string | null> => {
@@ -1982,30 +1983,28 @@ export const exportPremiumTravelPDF = async (
     }
   }
 
-  // Pre-load real, destination-specific navigation QR codes. The companion
-  // QR is generated separately and must never reuse a day's navigation code.
+  // Generate daily route QR codes locally. Neither route URLs nor companion
+  // bearer-token URLs are disclosed to third-party QR image services.
   const qrCodes: Record<number, string | null> = {};
   const qrUrls: Record<number, string | null> = {};
-  const buildQrImageUrl = (targetUrl: string) =>
-    `https://api.qrserver.com/v1/create-qr-code/?size=240x240&ecc=H&margin=2&data=${encodeURIComponent(targetUrl)}`;
-  const buildDailyDirectionsUrl = (day: Itinerary["days"][number]): string | null => {
-    const destinationContext = String(itinerary.destination || "").trim();
-    const stops = (Array.isArray(day.activities) ? day.activities : [])
-      .map((activity) => String(activity.location || activity.title || "").replace(/\s+/g, " ").trim())
-      .filter((stop) => stop && !/^(free time|leisure time|hotel rest|return to hotel)$/i.test(stop))
-      .map((stop) => stop.toLowerCase().includes(destinationContext.toLowerCase()) ? stop : `${stop}, ${destinationContext}`);
-    const uniqueStops = stops.filter((stop, index) => stops.indexOf(stop) === index);
-    if (!uniqueStops.length) return null;
-    const params = new URLSearchParams({ api: "1", destination: uniqueStops[uniqueStops.length - 1] });
-    if (uniqueStops.length > 1) params.set("origin", uniqueStops[0]);
-    if (uniqueStops.length > 2) params.set("waypoints", uniqueStops.slice(1, -1).slice(0, 8).join("|"));
-    return `https://www.google.com/maps/dir/?${params.toString()}`;
-  };
   if (itinerary.days && itinerary.days.length > 0) {
     await Promise.all(itinerary.days.map(async (day) => {
-      const dirUrl = buildDailyDirectionsUrl(day);
+      const dirUrl = buildDailyDirectionsUrl(day.activities, itinerary.destination);
       qrUrls[day.dayNumber] = dirUrl;
-      qrCodes[day.dayNumber] = dirUrl ? await loadImgUrlBase64(buildQrImageUrl(dirUrl)) : null;
+      if (!dirUrl) {
+        qrCodes[day.dayNumber] = null;
+        return;
+      }
+      try {
+        qrCodes[day.dayNumber] = await QRCode.toDataURL(dirUrl, {
+          errorCorrectionLevel: "H",
+          margin: 2,
+          width: 240
+        });
+      } catch (error) {
+        console.warn("Could not generate local daily navigation QR code:", error);
+        qrCodes[day.dayNumber] = null;
+      }
     }));
   }
   const safeCompanionUrl = /^https:\/\//i.test(String(companionUrl || ""))
