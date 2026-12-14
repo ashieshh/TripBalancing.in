@@ -117,6 +117,18 @@ export function calculateExpenseSummary(
   return { total, settlements };
 }
 
+/** Return the validated total for one itinerary day using settlement rules. */
+export function calculateExpenseDayTotal(
+  participants: string[],
+  expenses: LoggedExpense[],
+  dayNumber: number
+): string {
+  return calculateExpenseSummary(
+    participants,
+    expenses.filter((expense) => expense.dayNumber === dayNumber)
+  ).total;
+}
+
 export function calculateExpenseSettlements(
   participants: string[],
   expenses: LoggedExpense[]
