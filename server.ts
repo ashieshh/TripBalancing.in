@@ -1229,7 +1229,9 @@ async function getAccountPricingRegion(userId: string): Promise<PricingRegion | 
     return null;
   }
   const countryCode = normalizeIsoCountryCode(data?.country_code);
-  if (!countryCode) return null;
+  // Preserve the existing USD fallback for legacy accounts without a valid
+  // country code; only a validated IN code selects INR.
+  if (!countryCode) return 'INTL';
   // Country code is the single source of region derivation. The separate
   // pricing_region field and user-editable Auth metadata are never authoritative.
   return countryCode === 'IN' ? 'IN' : 'INTL';
@@ -1248,7 +1250,7 @@ app.get('/api/account/pricing-region', verifyPaymentUser, async (req, res) => {
       pricingRegion: region,
       countryCode,
       currency: region === 'IN' ? 'INR' : region === 'INTL' ? 'USD' : null,
-      needsSetup: !countryCode
+      needsSetup: false
     });
   } catch (error) {
     console.error('[Pricing Region] Read failed:', error);
