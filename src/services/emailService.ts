@@ -83,6 +83,9 @@ export async function sendBrevoEmail(options: SendEmailOptions) {
   }
 
   if (!mailTransporter) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Email delivery is unavailable: configure Brevo API or SMTP credentials.");
+    }
     console.log(`[Email Service Simulation] Brevo credentials not set. Simulating email to: ${options.to}`);
     console.log(`[Subject]: ${options.subject}`);
     return {
@@ -157,6 +160,19 @@ const COMMON_FOOTER = `
 </html>
 `;
 
+function safeEmailUrl(value: string, fallback = "https://tripbalancing.in"): string {
+  try {
+    const parsed = new URL(String(value || fallback));
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeEmailSubject(value: string): string {
+  return String(value || "").replace(/[\\r\\n]+/g, " ").replace(/\\s{2,}/g, " ").trim().slice(0, 180);
+}
+
 function escapeHtml(value: string): string {
   return String(value || "")
     .replace(/&/g, "&amp;")
@@ -193,12 +209,13 @@ export function generateReviewNotificationEmail(data: {
       <p style="color:#94a3b8;font-size:12px;">Private trip notes are not included in review notifications.</p>
     ${COMMON_FOOTER}
   `;
-  return { subject: `New ${rating}-star review for ${data.destination}`, html };
+  return { subject: safeEmailSubject(`New ${rating}-star review for ${data.destination}`), html };
 }
 
 // 1. Welcome Email
 export function generateWelcomeEmail(userName: string, appUrl: string = "https://tripbalancing.in") {
-  const name = userName || "Traveler";
+  const name = escapeHtml(userName || "Traveler");
+  const safeAppUrl = escapeHtml(safeEmailUrl(appUrl));
   const html = `
     ${COMMON_HEADER}
       <h2 style="color: #f8fafc; font-size: 20px; font-weight: 700; margin-top: 0;">Welcome to TripBalancing, ${name}! ✈️</h2>
@@ -214,10 +231,10 @@ export function generateWelcomeEmail(userName: string, appUrl: string = "https:/
       </div>
 
       <div style="text-align: center;">
-        <a href="${appUrl}" class="btn-primary" target="_blank">Start Planning Your Next Trip</a>
+        <a href="${safeAppUrl}" class="btn-primary" target="_blank">Start Planning Your Next Trip</a>
       </div>
 
-      <p style="color: #64748b; font-size: 13px; text-align: center;">Or visit directly: <a href="${appUrl}" style="color: #14b8a6;">${appUrl}</a></p>
+      <p style="color: #64748b; font-size: 13px; text-align: center;">Or visit directly: <a href="${safeAppUrl}" style="color: #14b8a6;">${safeAppUrl}</a></p>
     ${COMMON_FOOTER}
   `;
 
@@ -235,11 +252,14 @@ export function generateBuddyInviteEmail(data: {
   joinUrl: string;
 }) {
   const accessLabel = data.accessType === "write" ? "Read-Write collaborator" : "Read-Only viewer";
-  const safeDestination = data.destination || "an upcoming trip";
+  const subjectDestination = safeEmailSubject(data.destination || "an upcoming trip");
+  const safeDestination = escapeHtml(subjectDestination);
+  const senderEmail = escapeHtml(data.senderEmail);
+  const joinUrl = escapeHtml(safeEmailUrl(data.joinUrl));
   const html = `
     ${COMMON_HEADER}
       <h2 style="color:#f8fafc;font-size:20px;font-weight:700;margin-top:0;">You're invited to a TripBalancing journey ✈️</h2>
-      <p style="color:#cbd5e1;font-size:15px;line-height:1.6;"><strong>${data.senderEmail}</strong> invited you to join their trip to <strong>${safeDestination}</strong>.</p>
+      <p style="color:#cbd5e1;font-size:15px;line-height:1.6;"><strong>${senderEmail}</strong> invited you to join their trip to <strong>${safeDestination}</strong>.</p>
       <div class="card-box">
         <table class="data-table">
           <tr><td class="data-label">Destination</td><td class="data-value">${safeDestination}</td></tr>
@@ -247,10 +267,10 @@ export function generateBuddyInviteEmail(data: {
         </table>
       </div>
       <p style="color:#94a3b8;font-size:14px;line-height:1.6;">Already registered? Sign in with this email address. New to TripBalancing? Create your account with this same email. Your pending invitation will then appear on your dashboard.</p>
-      <div style="text-align:center;"><a href="${data.joinUrl}" class="btn-primary" target="_blank">Join Trip</a></div>
+      <div style="text-align:center;"><a href="${joinUrl}" class="btn-primary" target="_blank">Join Trip</a></div>
     ${COMMON_FOOTER}
   `;
-  return { subject: `You're invited to ${safeDestination} on TripBalancing`, html };
+  return { subject: safeEmailSubject(`You're invited to ${subjectDestination} on TripBalancing`), html };
 }
 
 // 2. Payment Success Email
@@ -261,7 +281,9 @@ export function generatePaymentSuccessEmail(data: {
   razorpayPaymentId: string;
   purchaseDate: string;
 }) {
-  const name = data.userName || "Valued Customer";
+  const name = escapeHtml(data.userName || "Valued Customer");
+  const paymentId = escapeHtml(data.razorpayPaymentId);
+  const purchaseDate = escapeHtml(data.purchaseDate);
   const planName = data.planPurchased === "lifetime" ? "Lifetime Access Pass" :
                    data.planPurchased === "yearly" ? "Annual Pro Explorer" : "Pay Per Trip Pass";
   const formattedAmount = `₹${data.amountPaid.toLocaleString()}`;
@@ -294,11 +316,11 @@ export function generatePaymentSuccessEmail(data: {
           </tr>
           <tr>
             <td class="data-label">Razorpay Payment ID</td>
-            <td class="data-value" style="font-family: monospace;">${data.razorpayPaymentId}</td>
+            <td class="data-value" style="font-family: monospace;">${paymentId}</td>
           </tr>
           <tr>
             <td class="data-label">Purchase Date</td>
-            <td class="data-value">${data.purchaseDate}</td>
+            <td class="data-value">${purchaseDate}</td>
           </tr>
         </table>
       </div>
@@ -310,7 +332,7 @@ export function generatePaymentSuccessEmail(data: {
   `;
 
   return {
-    subject: `Payment Successful - Receipt for ${planName} (${data.razorpayPaymentId})`,
+    subject: `Payment Successful - Receipt for ${planName} (${paymentId})`,
     html,
   };
 }
@@ -321,8 +343,9 @@ export function generatePaymentFailedEmail(data: {
   attemptedPlan?: string;
   orderId?: string;
 }) {
-  const name = data.userName || "Traveler";
-  const plan = data.attemptedPlan || "TripBalancing Upgrade";
+  const name = escapeHtml(data.userName || "Traveler");
+  const plan = escapeHtml(data.attemptedPlan || "TripBalancing Upgrade");
+  const orderId = escapeHtml(data.orderId || "");
 
   const html = `
     ${COMMON_HEADER}
@@ -342,7 +365,7 @@ export function generatePaymentFailedEmail(data: {
           <li>Temporary UPI / Banking gateway timeouts</li>
           <li>Incorrect OTP or 3D-Secure authentication</li>
         </ul>
-        ${data.orderId ? `<p style="color: #64748b; font-size: 12px; margin: 12px 0 0 0;">Order Reference: <code style="color: #94a3b8;">${data.orderId}</code></p>` : ""}
+        ${data.orderId ? `<p style="color: #64748b; font-size: 12px; margin: 12px 0 0 0;">Order Reference: <code style="color: #94a3b8;">${orderId}</code></p>` : ""}
       </div>
 
       <p style="color: #cbd5e1; font-size: 14px;">No funds were charged. You can retry the transaction using a different UPI ID, Debit/Credit Card, or Netbanking option.</p>
@@ -366,7 +389,10 @@ export function generateRefundRequestReceivedEmail(data: {
   plan: string;
   requestDate: string;
 }) {
-  const name = data.userName || "Customer";
+  const name = escapeHtml(data.userName || "Customer");
+  const paymentId = escapeHtml(data.razorpayPaymentId);
+  const plan = escapeHtml(data.plan);
+  const requestDate = escapeHtml(data.requestDate);
 
   const html = `
     ${COMMON_HEADER}
@@ -384,15 +410,15 @@ export function generateRefundRequestReceivedEmail(data: {
         <table class="data-table">
           <tr>
             <td class="data-label">Payment ID</td>
-            <td class="data-value" style="font-family: monospace;">${data.razorpayPaymentId}</td>
+            <td class="data-value" style="font-family: monospace;">${paymentId}</td>
           </tr>
           <tr>
             <td class="data-label">Plan</td>
-            <td class="data-value" style="text-transform: uppercase;">${data.plan}</td>
+            <td class="data-value" style="text-transform: uppercase;">${plan}</td>
           </tr>
           <tr>
             <td class="data-label">Submitted On</td>
-            <td class="data-value">${data.requestDate}</td>
+            <td class="data-value">${requestDate}</td>
           </tr>
           <tr>
             <td class="data-label">Status</td>
@@ -406,7 +432,7 @@ export function generateRefundRequestReceivedEmail(data: {
   `;
 
   return {
-    subject: `Refund Request Received (${data.razorpayPaymentId})`,
+    subject: `Refund Request Received (${paymentId})`,
     html,
   };
 }
@@ -418,7 +444,9 @@ export function generateRefundApprovedEmail(data: {
   amountRefunded: number;
   approvedDate: string;
 }) {
-  const name = data.userName || "Customer";
+  const name = escapeHtml(data.userName || "Customer");
+  const paymentId = escapeHtml(data.razorpayPaymentId);
+  const approvedDate = escapeHtml(data.approvedDate);
   const formattedAmount = `₹${data.amountRefunded.toLocaleString()}`;
 
   const html = `
@@ -430,13 +458,13 @@ export function generateRefundApprovedEmail(data: {
       </div>
 
       <h2 style="color: #f8fafc; font-size: 20px; font-weight: 700; margin-top: 0; text-align: center;">Your Refund Has Been Approved</h2>
-      <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">Hi ${name}, your refund request for payment ID <strong>${data.razorpayPaymentId}</strong> has been approved by our finance team.</p>
+      <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">Hi ${name}, your refund request for payment ID <strong>${paymentId}</strong> has been approved by our finance team.</p>
 
       <div class="card-box" style="border-color: #22c55e;">
         <table class="data-table">
           <tr>
             <td class="data-label">Original Payment ID</td>
-            <td class="data-value" style="font-family: monospace;">${data.razorpayPaymentId}</td>
+            <td class="data-value" style="font-family: monospace;">${paymentId}</td>
           </tr>
           <tr>
             <td class="data-label">Approved Amount</td>
@@ -444,7 +472,7 @@ export function generateRefundApprovedEmail(data: {
           </tr>
           <tr>
             <td class="data-label">Approval Date</td>
-            <td class="data-value">${data.approvedDate}</td>
+            <td class="data-value">${approvedDate}</td>
           </tr>
           <tr>
             <td class="data-label">Estimated Credit</td>
@@ -458,7 +486,7 @@ export function generateRefundApprovedEmail(data: {
   `;
 
   return {
-    subject: `Refund Approved for ${formattedAmount} (${data.razorpayPaymentId})`,
+    subject: `Refund Approved for ${formattedAmount} (${paymentId})`,
     html,
   };
 }
@@ -469,8 +497,9 @@ export function generateRefundRejectedEmail(data: {
   razorpayPaymentId: string;
   reason?: string;
 }) {
-  const name = data.userName || "Customer";
-  const reasonText = data.reason || "The request was submitted outside our 7-day money-back window or the active subscription credits were already utilized.";
+  const name = escapeHtml(data.userName || "Customer");
+  const paymentId = escapeHtml(data.razorpayPaymentId);
+  const reasonText = escapeHtml(data.reason || "The request was submitted outside our 7-day money-back window or the active subscription credits were already utilized.");
 
   const html = `
     ${COMMON_HEADER}
@@ -481,7 +510,7 @@ export function generateRefundRejectedEmail(data: {
       </div>
 
       <h2 style="color: #f8fafc; font-size: 20px; font-weight: 700; margin-top: 0;">Refund Request Status</h2>
-      <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">Hi ${name}, after reviewing your refund request for payment ID <strong>${data.razorpayPaymentId}</strong>, we are unable to process a refund at this time.</p>
+      <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">Hi ${name}, after reviewing your refund request for payment ID <strong>${paymentId}</strong>, we are unable to process a refund at this time.</p>
 
       <div class="card-box">
         <h3 style="color: #f87171; font-size: 14px; font-weight: 700; margin: 0 0 8px 0;">Reason for Decision:</h3>
@@ -497,7 +526,7 @@ export function generateRefundRejectedEmail(data: {
   `;
 
   return {
-    subject: `Update regarding Refund Request (${data.razorpayPaymentId})`,
+    subject: `Update regarding Refund Request (${paymentId})`,
     html,
   };
 }
@@ -510,7 +539,11 @@ export function generateSupportTicketEmail(data: {
   subjectText: string;
   messageText: string;
 }) {
-  const name = data.userName || data.userEmail.split("@")[0] || "Traveler";
+  const name = escapeHtml(data.userName || data.userEmail.split("@")[0] || "Traveler");
+  const userEmail = escapeHtml(data.userEmail);
+  const ticketRef = escapeHtml(data.ticketRef);
+  const subjectText = escapeHtml(data.subjectText);
+  const messageText = escapeHtml(data.messageText).replace(/\\r?\\n/g, "<br />");
 
   const html = `
     ${COMMON_HEADER}
@@ -521,37 +554,37 @@ export function generateSupportTicketEmail(data: {
       </div>
 
       <h2 style="color: #f8fafc; font-size: 20px; font-weight: 700; margin-top: 0;">We've Received Your Support Inquiry</h2>
-      <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">Hi ${name}, your support request has been logged with reference number <strong style="color: #2dd4bf;">${data.ticketRef}</strong>. Our dedicated support team will review your query and respond within 24 hours.</p>
+      <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">Hi ${name}, your support request has been logged with reference number <strong style="color: #2dd4bf;">${ticketRef}</strong>. Our dedicated support team will review your query and respond within 24 hours.</p>
 
       <div class="card-box">
         <h3 style="color: #f8fafc; font-size: 14px; font-weight: 700; margin: 0 0 10px 0;">Ticket Summary</h3>
         <table class="data-table">
           <tr>
             <td class="data-label">Ticket Reference</td>
-            <td class="data-value" style="color: #2dd4bf; font-family: monospace;">${data.ticketRef}</td>
+            <td class="data-value" style="color: #2dd4bf; font-family: monospace;">${ticketRef}</td>
           </tr>
           <tr>
             <td class="data-label">Subject</td>
-            <td class="data-value">${data.subjectText}</td>
+            <td class="data-value">${subjectText}</td>
           </tr>
           <tr>
             <td class="data-label">Submitted By</td>
-            <td class="data-value">${data.userEmail}</td>
+            <td class="data-value">${userEmail}</td>
           </tr>
         </table>
         
         <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid #334155;">
           <div style="color: #94a3b8; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Your Message:</div>
-          <div style="color: #cbd5e1; font-size: 13px; font-style: italic; background: #0b1329; padding: 10px; border-radius: 8px;">"${data.messageText}"</div>
+          <div style="color: #cbd5e1; font-size: 13px; font-style: italic; background: #0b1329; padding: 10px; border-radius: 8px;">"${messageText}"</div>
         </div>
       </div>
 
-      <p style="color: #94a3b8; font-size: 13px;">You can reply directly to this email to add further details to ticket ${data.ticketRef}.</p>
+      <p style="color: #94a3b8; font-size: 13px;">You can reply directly to this email to add further details to ticket ${ticketRef}.</p>
     ${COMMON_FOOTER}
   `;
 
   return {
-    subject: `[${data.ticketRef}] Support Ticket Created: ${data.subjectText}`,
+    subject: safeEmailSubject(`[${data.ticketRef}] Support Ticket Created: ${data.subjectText}`),
     html,
   };
 }
