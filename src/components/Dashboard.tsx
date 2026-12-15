@@ -23,6 +23,8 @@ import {
   Clock3,
   Home,
   ArrowRight,
+  Mail,
+  RefreshCw,
 } from "lucide-react";
 import { TripRecord, BuddyInvitation } from "../types";
 import GlobalPackingChecklist from "./GlobalPackingChecklist";
@@ -34,6 +36,9 @@ interface DashboardProps {
   sharedTrips?: TripRecord[];
   acceptedInvitations?: BuddyInvitation[];
   incomingInvitations?: BuddyInvitation[];
+  sentInvitations?: BuddyInvitation[];
+  receivedInvitations?: BuddyInvitation[];
+  onRefreshInvitations?: () => void | Promise<void>;
   onAcceptInvitation?: (invitationId: string) => void;
   onDeclineInvitation?: (invitationId: string) => void;
   onSelectTrip: (trip: TripRecord, isReadOnly?: boolean) => void;
@@ -52,7 +57,7 @@ interface DashboardProps {
   onUpgradeClick?: () => void;
 }
 
-type DashboardTab = "home" | "trips" | "packing" | "tips" | "currency";
+type DashboardTab = "home" | "trips" | "packing" | "tips" | "currency" | "invitations";
 type TripStatusFilter = "all" | "upcoming" | "completed";
 
 function getInviterDisplayName(email: string): string {
@@ -98,6 +103,9 @@ export default function Dashboard({
   trips,
   sharedTrips = [],
   incomingInvitations = [],
+  sentInvitations = [],
+  receivedInvitations = [],
+  onRefreshInvitations,
   onAcceptInvitation,
   onDeclineInvitation,
   onSelectTrip,
@@ -108,6 +116,7 @@ export default function Dashboard({
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "alphabetical">("newest");
   const [statusFilter, setStatusFilter] = useState<TripStatusFilter>("all");
+  const [invitationView, setInvitationView] = useState<"sent" | "received">("received");
   const [processingInvId, setProcessingInvId] = useState<string | null>(null);
   const [invitationNotification, setInvitationNotification] = useState<string | null>(null);
 
@@ -242,6 +251,7 @@ export default function Dashboard({
     { id: "packing", label: "Packing", icon: Luggage },
     { id: "tips", label: "Travel Alerts", icon: AlertCircle },
     { id: "currency", label: "Currency", icon: Coins },
+    { id: "invitations", label: "Invitations", icon: Mail },
   ];
 
   return (
@@ -462,6 +472,93 @@ export default function Dashboard({
                 ))}
               </div>
             </section>
+          )}
+        </div>
+      )}
+
+      {activeTab === "invitations" && (
+        <div className="space-y-5">
+          <div className="flex flex-col gap-4 rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div>
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-teal-600 dark:text-teal-400"><Mail className="h-3 w-3" /> Travel companions</div>
+              <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Invitations</h2>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Track invitations you send and invitations you receive.</p>
+            </div>
+            <button type="button" onClick={() => onRefreshInvitations?.()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-extrabold text-slate-700 transition hover:border-teal-500/40 hover:text-teal-600 dark:border-slate-800 dark:text-slate-200 dark:hover:text-teal-400"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
+          </div>
+
+          <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200/70 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+            <button type="button" onClick={() => setInvitationView("received")} className={`rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${invitationView === "received" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900"}`}>Received ({receivedInvitations.length})</button>
+            <button type="button" onClick={() => setInvitationView("sent")} className={`rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${invitationView === "sent" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900"}`}>Sent ({sentInvitations.length})</button>
+          </div>
+
+          {invitationView === "sent" ? (
+            sentInvitations.length === 0 ? (
+              <div className="rounded-[28px] border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-950">
+                <Mail className="mx-auto h-9 w-9 text-teal-500" />
+                <h3 className="mt-4 text-base font-black text-slate-900 dark:text-white">No sent invitations yet</h3>
+                <p className="mt-1 text-sm text-slate-500">Invitations you send from a trip will appear here with their trip and response status.</p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {sentInvitations.map((invitation) => {
+                    const trip = trips.find((item) => item.id === invitation.tripId);
+                    const destination = trip?.destination || invitation.tripDetails?.destination || "Trip details unavailable";
+                    const statusStyles = invitation.status === "accepted" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : invitation.status === "declined" ? "bg-rose-500/10 text-rose-600 dark:text-rose-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400";
+                    return (
+                      <div key={invitation.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                        <div className="min-w-0 space-y-1">
+                          <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">{invitation.recipientEmail}</div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400"><span className="font-bold text-slate-700 dark:text-slate-200">{destination}</span>{trip && <><span>•</span><span>{formatTripDate(trip.startDate)} – {formatTripDate(trip.endDate)}</span></>}</div>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-slate-400"><span>{invitation.accessType === "write" ? "Read-Write" : "Read-Only"}</span><span>•</span><span>Sent {formatTimeSent(invitation.createdAt)}</span></div>
+                        </div>
+                        <span className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-wider ${statusStyles}`}>{invitation.status}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          ) : (
+            receivedInvitations.length === 0 ? (
+              <div className="rounded-[28px] border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-950">
+                <Mail className="mx-auto h-9 w-9 text-teal-500" />
+                <h3 className="mt-4 text-base font-black text-slate-900 dark:text-white">No received invitations</h3>
+                <p className="mt-1 text-sm text-slate-500">Invitations sent to your account will appear here.</p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {receivedInvitations.map((invitation) => {
+                    const trip = sharedTrips.find((item) => item.id === invitation.tripId) || trips.find((item) => item.id === invitation.tripId);
+                    const destination = trip?.destination || invitation.tripDetails?.destination || "Trip details unavailable";
+                    const startDate = trip?.startDate || invitation.tripDetails?.startDate;
+                    const endDate = trip?.endDate || invitation.tripDetails?.endDate;
+                    const statusStyles = invitation.status === "accepted" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : invitation.status === "declined" ? "bg-rose-500/10 text-rose-600 dark:text-rose-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400";
+                    return (
+                      <div key={invitation.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                        <div className="min-w-0 space-y-1">
+                          <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">From {getInviterDisplayName(invitation.senderEmail)} <span className="font-semibold text-slate-400">({invitation.senderEmail})</span></div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400"><span className="font-bold text-slate-700 dark:text-slate-200">{destination}</span>{startDate && endDate && <><span>•</span><span>{formatTripDate(startDate)} – {formatTripDate(endDate)}</span></>}</div>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-slate-400"><span>{invitation.accessType === "write" ? "Read-Write" : "Read-Only"}</span><span>•</span><span>Received {formatTimeSent(invitation.createdAt)}</span></div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {invitation.status === "pending" ? (
+                            <>
+                              <button type="button" disabled={processingInvId === invitation.id} onClick={() => handleAcceptInvite(invitation.id, destination)} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-[10px] font-black text-white transition hover:bg-teal-500 disabled:opacity-50"><Check className="h-3.5 w-3.5" /> Accept</button>
+                              <button type="button" disabled={processingInvId === invitation.id} onClick={() => handleDeclineInvite(invitation.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[10px] font-black text-slate-600 transition hover:border-rose-300 hover:text-rose-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"><X className="h-3.5 w-3.5" /> Decline</button>
+                            </>
+                          ) : (
+                            <span className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-wider ${statusStyles}`}>{invitation.status}</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
           )}
         </div>
       )}

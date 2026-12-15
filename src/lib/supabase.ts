@@ -202,6 +202,11 @@ class LocalMockClient {
     return invitations.filter(inv => inv.recipientEmail.toLowerCase() === email.toLowerCase());
   }
 
+  async getSentInvitationsForUser(email: string): Promise<BuddyInvitation[]> {
+    const invitations = this.getInvitationsLocal();
+    return invitations.filter(inv => inv.senderEmail?.toLowerCase() === email.toLowerCase());
+  }
+
   async getInvitationsForTrip(tripId: string): Promise<BuddyInvitation[]> {
     const invitations = this.getInvitationsLocal();
     return invitations.filter(inv => inv.tripId === tripId);
@@ -829,10 +834,12 @@ export const db = {
   async getInvitationsForUser(email: string): Promise<BuddyInvitation[]> {
     if (isRealSupabaseConfigured && supabase) {
       try {
+        const normalizedEmail = email.trim().toLowerCase();
         const { data, error } = await supabase
           .from('buddy_invitations')
           .select('*')
-          .eq('recipient_email', email);
+          .eq('recipient_email', normalizedEmail)
+          .order('created_at', { ascending: false });
         if (error) throw error;
         return (data || []).map((inv: any) => ({
           id: inv.id,
@@ -850,6 +857,33 @@ export const db = {
     } else {
       return localMock.getInvitationsForUser(email);
     }
+  },
+
+  async getSentInvitationsForUser(email: string): Promise<BuddyInvitation[]> {
+    if (isRealSupabaseConfigured && supabase) {
+      try {
+        const normalizedEmail = email.trim().toLowerCase();
+        const { data, error } = await supabase
+          .from('buddy_invitations')
+          .select('*')
+          .eq('sender_email', normalizedEmail)
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        return (data || []).map((inv: any) => ({
+          id: inv.id,
+          tripId: inv.trip_id,
+          senderEmail: inv.sender_email,
+          recipientEmail: inv.recipient_email,
+          accessType: inv.access_type,
+          status: inv.status,
+          createdAt: inv.created_at
+        }));
+      } catch (err) {
+        console.warn("Supabase sent invitations query failed:", err);
+        throw err instanceof Error ? err : new Error("Your sent invitations could not be loaded. Please try again.");
+      }
+    }
+    return localMock.getSentInvitationsForUser(email);
   },
 
   async getInvitationsForTrip(tripId: string): Promise<BuddyInvitation[]> {
