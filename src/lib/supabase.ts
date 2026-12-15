@@ -985,6 +985,27 @@ export const db = {
     }
   },
 
+  async updateUserDisplayName(fullName: string) {
+    const normalizedName = fullName.trim().replace(/\s+/g, " ");
+    if (!normalizedName) throw new Error("Enter your name.");
+    if (isRealSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.auth.updateUser({ data: { full_name: normalizedName, name: normalizedName } });
+      if (error) throw error;
+      return data.user;
+    }
+    assertMockMode();
+    const session = localMock.getSession();
+    if (!session?.user) throw new Error("Please sign in again.");
+    const users = localMock.getUsers();
+    const index = users.findIndex((entry: any) => entry.id === session.user.id);
+    if (index < 0) throw new Error("Account not found.");
+    users[index] = { ...users[index], fullName: normalizedName, user_metadata: { ...(users[index].user_metadata || {}), full_name: normalizedName, name: normalizedName } };
+    localMock.saveUsers(users);
+    const updatedUser = users[index];
+    localStorage.setItem("tripbalancing_mock_session", JSON.stringify({ user: updatedUser }));
+    return updatedUser;
+  },
+
   async updateUserPassword(password: string) {
     if (isRealSupabaseConfigured && supabase) {
       const { data, error } = await supabase.auth.updateUser({
