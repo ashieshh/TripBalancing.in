@@ -236,6 +236,7 @@ export default function App() {
   const [acceptedInvitations, setAcceptedInvitations] = useState<BuddyInvitation[]>([]);
   const [incomingInvitations, setIncomingInvitations] = useState<BuddyInvitation[]>([]);
   const [sentInvitations, setSentInvitations] = useState<BuddyInvitation[]>([]);
+  const [receivedInvitations, setReceivedInvitations] = useState<BuddyInvitation[]>([]);
   const [activeTripIsReadOnly, setActiveTripIsReadOnly] = useState<boolean>(false);
   const [showBuddyInviteModal, setShowBuddyInviteModal] = useState<boolean>(false);
   const [showGoogleContactsModal, setShowGoogleContactsModal] = useState<boolean>(false);
@@ -395,10 +396,10 @@ export default function App() {
     if (!user) return;
     try {
       const allInvs = await db.getInvitationsForUser(user.email);
-      // Fetch trip details for each pending invitation to display the destination
-      const pendingInvs = allInvs.filter(i => i.status === "pending");
-      const resolvedPendingInvs = await Promise.all(
-        pendingInvs.map(async (inv) => {
+      // Resolve trip details for every received invitation so the Invitations tab
+      // can show pending, accepted, and declined records with their trip context.
+      const resolvedInvitations = await Promise.all(
+        allInvs.map(async (inv) => {
           try {
             const trip = await db.getTrip(inv.tripId);
             return {
@@ -418,8 +419,9 @@ export default function App() {
           }
         })
       );
-      setIncomingInvitations(resolvedPendingInvs);
-      setAcceptedInvitations(allInvs.filter(i => i.status === "accepted"));
+      setReceivedInvitations(resolvedInvitations);
+      setIncomingInvitations(resolvedInvitations.filter(i => i.status === "pending"));
+      setAcceptedInvitations(resolvedInvitations.filter(i => i.status === "accepted"));
       const sentInvs = await db.getSentInvitationsForUser(user.email);
       setSentInvitations(sentInvs);
     } catch (err) {
@@ -469,6 +471,7 @@ export default function App() {
       setIncomingInvitations([]);
       setAcceptedInvitations([]);
       setSentInvitations([]);
+      setReceivedInvitations([]);
       return;
     }
 
@@ -507,6 +510,7 @@ export default function App() {
       setIncomingInvitations([]);
       setAcceptedInvitations([]);
       setSentInvitations([]);
+      setReceivedInvitations([]);
     }
   }, [user]);
 
@@ -1305,6 +1309,7 @@ export default function App() {
                     acceptedInvitations={acceptedInvitations}
                     incomingInvitations={incomingInvitations}
                     sentInvitations={sentInvitations}
+                    receivedInvitations={receivedInvitations}
                     onRefreshInvitations={fetchInvitations}
                     onAcceptInvitation={handleAcceptInvitation}
                     onDeclineInvitation={handleDeclineInvitation}
