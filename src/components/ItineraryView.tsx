@@ -811,16 +811,52 @@ export default function ItineraryView({
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
   };
   // Export actual shared expenses only; separate from the trip-plan PDF.
+  const createExpenseSplitPdfFile = async () => {
+    const { exportExpenseSplitPDF } = await import("../utils/expenseSplitPdf");
+    const { blob, filename } = await exportExpenseSplitPDF(itinerary, splitParticipants, getCurrencySymbol());
+    return new File([blob], filename, { type: "application/pdf" });
+  };
+
+  const downloadExpenseSplitFile = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const handleExportExpenseSplitPDF = async () => {
     if (isExportingSplitPDF || !(itinerary.loggedExpenses || []).length) return;
     try {
       setIsExportingSplitPDF(true);
-      const { exportExpenseSplitPDF } = await import("../utils/expenseSplitPdf");
-      await exportExpenseSplitPDF(itinerary, splitParticipants, getCurrencySymbol());
+      downloadExpenseSplitFile(await createExpenseSplitPdfFile());
     } catch (err) {
       console.error("Failed to export expense split PDF:", err);
       setSplitShareFeedback("error");
       setTimeout(() => setSplitShareFeedback(""), 2500);
+    } finally {
+      setIsExportingSplitPDF(false);
+    }
+  };
+
+  const handleShareExpenseSplitPDF = async () => {
+    if (isExportingSplitPDF || !(itinerary.loggedExpenses || []).length) return;
+    try {
+      setIsExportingSplitPDF(true);
+      const file = await createExpenseSplitPdfFile();
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: itinerary.destination + " Expense Split", text: "Expense split report from TripBalancing." });
+      } else {
+        downloadExpenseSplitFile(file);
+        window.alert("Your browser cannot share PDF files directly. The Expense Split PDF has been downloaded; attach it to your WhatsApp chat or other message.");
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      console.error("Failed to share expense split PDF:", err);
+      setSplitShareFeedback("error");
     } finally {
       setIsExportingSplitPDF(false);
     }
@@ -1534,6 +1570,14 @@ export default function ItineraryView({
                     title="Download a PDF containing actual shared expenses and settlements only"
                   >
                     <Download className="w-3.5 h-3.5" /> {isExportingSplitPDF ? "Preparing PDF..." : "Expense PDF"}
+                  </button>                  <button
+                    type="button"
+                    disabled={!(itinerary.loggedExpenses || []).length || isExportingSplitPDF}
+                    onClick={handleShareExpenseSplitPDF}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-45"
+                    title="Share the expense-only PDF using your browser share sheet"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Share PDF
                   </button>
                   <button
                     type="button"
