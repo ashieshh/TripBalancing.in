@@ -8164,7 +8164,7 @@ async function setupVite() {
       const iconPath = path.join(distPath, iconName);
       res.type("png").sendFile(iconPath, (error) => {
         if (!error) return;
-        if (!res.headersSent && error.code === "ENOENT") {
+        if (!res.headersSent && "code" in error && error.code === "ENOENT") {
           return res.status(404).type("text/plain").send("PWA icon not found");
         }
         if (!res.headersSent) return next(error);
