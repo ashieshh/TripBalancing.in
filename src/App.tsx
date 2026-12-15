@@ -1,9 +1,10 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { 
-  Globe, LogOut, ArrowLeft, Sparkles, Database, WifiOff, MapPin, 
+  Globe, LogOut, ArrowLeft, Sparkles, UserCircle, Database, WifiOff, MapPin, 
   ChevronRight, Calendar, Landmark, Info, ExternalLink, Moon, Sun, AlertCircle, Crown, Zap, Users, ShieldCheck, Star, Gift, CircleHelp
 } from "lucide-react";
 import { TripBalancingLogo } from "./components/TripBalancingLogo";
+import MyAccountModal from "./components/MyAccountModal";
 import { Itinerary, TripInput, TripRecord } from "./types";
 import { db, isRealSupabaseConfigured, TripRevisionConflictError } from "./lib/supabase";
 import TripForm from "./components/TripForm";
@@ -240,6 +241,7 @@ export default function App() {
   const [activeTripIsReadOnly, setActiveTripIsReadOnly] = useState<boolean>(false);
   const [showBuddyInviteModal, setShowBuddyInviteModal] = useState<boolean>(false);
   const [showGoogleContactsModal, setShowGoogleContactsModal] = useState<boolean>(false);
+  const [showMyAccountModal, setShowMyAccountModal] = useState<boolean>(false);
   
   // API generation & DB saving states
   const [generating, setGenerating] = useState(false);
@@ -1083,6 +1085,17 @@ export default function App() {
               </button>
             )}
 
+            <button
+              id="header-my-account-btn"
+              type="button"
+              onClick={() => setShowMyAccountModal(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900"
+              title="My Account"
+            >
+              <UserCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">My Account</span>
+            </button>
+
             {/* Profile Details */}
             <div className="flex items-center gap-3 pl-3 border-l border-slate-200 dark:border-slate-800">
               <div className="hidden sm:block text-right">
@@ -1416,6 +1429,13 @@ export default function App() {
       </footer>
 
       <Suspense fallback={null}>
+        <MyAccountModal
+          isOpen={showMyAccountModal}
+          user={user}
+          onClose={() => setShowMyAccountModal(false)}
+          onUserUpdated={(updatedUser) => setUser(updatedUser)}
+          onSignOut={handleSignOut}
+        />
         <UserGuideModal
           isOpen={showUserGuide}
           onClose={() => setShowUserGuide(false)}
