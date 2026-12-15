@@ -235,6 +235,7 @@ export default function App() {
   const [sharedTrips, setSharedTrips] = useState<TripRecord[]>([]);
   const [acceptedInvitations, setAcceptedInvitations] = useState<BuddyInvitation[]>([]);
   const [incomingInvitations, setIncomingInvitations] = useState<BuddyInvitation[]>([]);
+  const [sentInvitations, setSentInvitations] = useState<BuddyInvitation[]>([]);
   const [activeTripIsReadOnly, setActiveTripIsReadOnly] = useState<boolean>(false);
   const [showBuddyInviteModal, setShowBuddyInviteModal] = useState<boolean>(false);
   const [showGoogleContactsModal, setShowGoogleContactsModal] = useState<boolean>(false);
@@ -419,6 +420,8 @@ export default function App() {
       );
       setIncomingInvitations(resolvedPendingInvs);
       setAcceptedInvitations(allInvs.filter(i => i.status === "accepted"));
+      const sentInvs = await db.getSentInvitationsForUser(user.email);
+      setSentInvitations(sentInvs);
     } catch (err) {
       console.error("Failed to load invitations:", err);
     }
@@ -465,6 +468,7 @@ export default function App() {
       setSharedTrips([]);
       setIncomingInvitations([]);
       setAcceptedInvitations([]);
+      setSentInvitations([]);
       return;
     }
 
@@ -502,6 +506,7 @@ export default function App() {
       setSharedTrips([]);
       setIncomingInvitations([]);
       setAcceptedInvitations([]);
+      setSentInvitations([]);
     }
   }, [user]);
 
@@ -1299,6 +1304,8 @@ export default function App() {
                     sharedTrips={sharedTrips}
                     acceptedInvitations={acceptedInvitations}
                     incomingInvitations={incomingInvitations}
+                    sentInvitations={sentInvitations}
+                    onRefreshInvitations={fetchInvitations}
                     onAcceptInvitation={handleAcceptInvitation}
                     onDeclineInvitation={handleDeclineInvitation}
                     onSelectTrip={(trip, isReadOnly = false) => {
