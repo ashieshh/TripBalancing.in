@@ -1570,7 +1570,8 @@ export default function ItineraryView({
                     title="Download a PDF containing actual shared expenses and settlements only"
                   >
                     <Download className="w-3.5 h-3.5" /> {isExportingSplitPDF ? "Preparing PDF..." : "Expense PDF"}
-                  </button>                  <button
+                  </button>
+                  <button
                     type="button"
                     disabled={!(itinerary.loggedExpenses || []).length || isExportingSplitPDF}
                     onClick={handleShareExpenseSplitPDF}
