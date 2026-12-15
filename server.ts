@@ -8146,6 +8146,31 @@ async function setupVite() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
+    // Serve PWA icons explicitly so a missing file can never fall through to the
+    // SPA index.html response (which browsers report as an invalid PNG).
+    const pwaIconFiles = [
+      "icon-192.png",
+      "icon-512.png",
+      "icon-maskable-192.png",
+      "icon-maskable-512.png",
+      "apple-touch-icon.png",
+      "favicon-32x32.png"
+    ];
+    app.get(pwaIconFiles.map((fileName) => `/${fileName}`), (req, res) => {
+      const fileName = path.basename(req.path);
+      if (!pwaIconFiles.includes(fileName)) {
+        res.status(404).end();
+        return;
+      }
+      res.setHeader("Content-Type", "image/png");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.sendFile(path.join(distPath, fileName), (error) => {
+        if (error && !res.headersSent) {
+          res.status(error.statusCode === 404 ? 404 : 500).end();
+        }
+      });
+    });
     app.use(express.static(distPath, {
       maxAge: "1y",
       immutable: true,
