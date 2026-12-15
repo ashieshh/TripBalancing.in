@@ -110,7 +110,7 @@ export async function exportExpenseSplitPDF(itinerary: Itinerary, participants: 
   y += 23;
 
   section("PARTICIPANT SUMMARY");
-  const col = [left, 82, 119, 155, right];
+  const col = [left, 118, 155, right];
   const headers = ["Participant", "Paid", "Share", "Net balance"];
   doc.setFillColor(241, 245, 249);
   doc.rect(left, y - 4, width, 8, "F");
@@ -125,8 +125,8 @@ export async function exportExpenseSplitPDF(itinerary: Itinerary, participants: 
     doc.setFontSize(8);
     doc.setTextColor(30, 41, 59);
     doc.text(doc.splitTextToSize(person.name, 58)[0] || "—", col[0] + 2, y);
-    doc.text(money(person.paid), col[2] - 2, y, { align: "right" });
-    doc.text(money(person.share), col[3] - 2, y, { align: "right" });
+    doc.text(money(person.paid), col[1] - 2, y, { align: "right" });
+    doc.text(money(person.share), col[2] - 2, y, { align: "right" });
     doc.setFont("helvetica", "bold");
     doc.setTextColor(person.net >= 0 ? 13 : 190, person.net >= 0 ? 148 : 60, person.net >= 0 ? 136 : 60);
     doc.text((person.net >= 0 ? "+" : "-") + money(Math.abs(person.net)), right - 2, y, { align: "right" });
