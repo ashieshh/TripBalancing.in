@@ -51,7 +51,7 @@ export function buildExpenseSplitReportData(participants: string[], expenses: Lo
   };
 }
 
-export async function exportExpenseSplitPDF(itinerary: Itinerary, participants: string[], currencySymbol: string): Promise<void> {
+export async function exportExpenseSplitPDF(itinerary: Itinerary, participants: string[], currencySymbol: string): Promise<{ blob: Blob; filename: string }> {
   const expenses = itinerary.loggedExpenses || [];
   const report = buildExpenseSplitReportData(participants, expenses);
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -189,5 +189,5 @@ export async function exportExpenseSplitPDF(itinerary: Itinerary, participants: 
   doc.setFont("helvetica", "normal");
   doc.text("Generated " + new Date().toLocaleString("en-IN"), left, y + 7);
   const safeDestination = (itinerary.destination || "Trip").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "Trip";
-  doc.save("TripBalancing_" + safeDestination + "_Expense_Split.pdf");
+  return { blob: doc.output("blob") as Blob, filename: "TripBalancing_" + safeDestination + "_Expense_Split.pdf" };
 }
