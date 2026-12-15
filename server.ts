@@ -8146,6 +8146,31 @@ async function setupVite() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
+
+    // Serve PWA icons explicitly so a missing PNG cannot silently fall through
+    // to the single-page-app HTML response.
+    const pwaIconFiles = new Set([
+      "icon-192.png",
+      "icon-512.png",
+      "icon-maskable-192.png",
+      "icon-maskable-512.png",
+      "apple-touch-icon.png",
+      "favicon-32x32.png"
+    ]);
+    app.get("/:iconName", (req, res, next) => {
+      const { iconName } = req.params;
+      if (!pwaIconFiles.has(iconName)) return next();
+
+      const iconPath = path.join(distPath, iconName);
+      res.type("png").sendFile(iconPath, (error) => {
+        if (!error) return;
+        if (!res.headersSent && error.code === "ENOENT") {
+          return res.status(404).type("text/plain").send("PWA icon not found");
+        }
+        if (!res.headersSent) return next(error);
+      });
+    });
+
     app.use(express.static(distPath, {
       maxAge: "1y",
       immutable: true,
