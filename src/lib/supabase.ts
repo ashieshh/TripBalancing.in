@@ -834,10 +834,12 @@ export const db = {
   async getInvitationsForUser(email: string): Promise<BuddyInvitation[]> {
     if (isRealSupabaseConfigured && supabase) {
       try {
+        const normalizedEmail = email.trim().toLowerCase();
         const { data, error } = await supabase
           .from('buddy_invitations')
           .select('*')
-          .eq('recipient_email', email);
+          .eq('recipient_email', normalizedEmail)
+          .order('created_at', { ascending: false });
         if (error) throw error;
         return (data || []).map((inv: any) => ({
           id: inv.id,
