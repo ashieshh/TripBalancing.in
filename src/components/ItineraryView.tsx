@@ -322,6 +322,7 @@ export default function ItineraryView({
   const [shareNotice, setShareNotice] = useState("");
   const [shareExpiresAt, setShareExpiresAt] = useState("");
   const [isExportingPDF, setIsExportingPDF] = useState(false);
+  const [isExportingSplitPDF, setIsExportingSplitPDF] = useState(false);
 
   useEffect(() => {
     setShareLink("");
@@ -808,6 +809,21 @@ export default function ItineraryView({
   const handleShareSplitCostsOnWhatsApp = () => {
     const message = buildSplitCostMessage();
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+  };
+  // Export actual shared expenses only; separate from the trip-plan PDF.
+  const handleExportExpenseSplitPDF = async () => {
+    if (isExportingSplitPDF || !(itinerary.loggedExpenses || []).length) return;
+    try {
+      setIsExportingSplitPDF(true);
+      const { exportExpenseSplitPDF } = await import("../utils/expenseSplitPdf");
+      await exportExpenseSplitPDF(itinerary, splitParticipants, getCurrencySymbol());
+    } catch (err) {
+      console.error("Failed to export expense split PDF:", err);
+      setSplitShareFeedback("error");
+      setTimeout(() => setSplitShareFeedback(""), 2500);
+    } finally {
+      setIsExportingSplitPDF(false);
+    }
   };
 
   // PDF Generation using jsPDF
@@ -1509,6 +1525,15 @@ export default function ItineraryView({
                     title="Share settlement on WhatsApp"
                   >
                     <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!(itinerary.loggedExpenses || []).length || isExportingSplitPDF}
+                    onClick={handleExportExpenseSplitPDF}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-200 bg-white/80 px-3 py-1.5 text-xs font-extrabold text-cyan-800 hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 dark:border-cyan-900/60 dark:bg-slate-950/60 dark:text-cyan-300"
+                    title="Download a PDF containing actual shared expenses and settlements only"
+                  >
+                    <Download className="w-3.5 h-3.5" /> {isExportingSplitPDF ? "Preparing PDF..." : "Expense PDF"}
                   </button>
                   <button
                     type="button"
