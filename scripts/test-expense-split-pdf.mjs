@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { buildExpenseSplitReportData } from "../src/utils/expenseSplitPdf.ts";
 const participants = ["A", "B", "C", "D", "E"];
 const expenses = [{
-  id: "dinner", dayNumber: 1, category: "Food" as const, amount: 5000,
+  id: "dinner", dayNumber: 1, category: "Food", amount: 5000,
   description: "Group Dinner", paidBy: "A", splitAmong: participants
 }];
 const report = buildExpenseSplitReportData(participants, expenses);
