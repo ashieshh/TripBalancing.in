@@ -110,26 +110,29 @@ export async function exportExpenseSplitPDF(itinerary: Itinerary, participants: 
   y += 23;
 
   section("PARTICIPANT SUMMARY");
-  const col = [left, 118, 155, right];
-  const headers = ["Participant", "Paid", "Share", "Net balance"];
+  // Column values represent right edges for numeric columns, keeping headings and figures aligned.
+  const col = { participant: left, paid: 126, share: 160, net: right };
   doc.setFillColor(241, 245, 249);
   doc.rect(left, y - 4, width, 8, "F");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(51, 65, 85);
-  headers.forEach((header, i) => doc.text(header, col[i] + 2, y + 1));
+  doc.text("Participant", col.participant + 2, y + 1);
+  doc.text("Paid", col.paid - 2, y + 1, { align: "right" });
+  doc.text("Share", col.share - 2, y + 1, { align: "right" });
+  doc.text("Net balance", col.net - 2, y + 1, { align: "right" });
   y += 9;
   report.participants.forEach((person) => {
     ensureSpace(9);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(30, 41, 59);
-    doc.text(doc.splitTextToSize(person.name, 58)[0] || "—", col[0] + 2, y);
-    doc.text(money(person.paid), col[1] - 2, y, { align: "right" });
-    doc.text(money(person.share), col[2] - 2, y, { align: "right" });
+    doc.text(doc.splitTextToSize(person.name, 58)[0] || "—", col.participant + 2, y);
+    doc.text(money(person.paid), col.paid - 2, y, { align: "right" });
+    doc.text(money(person.share), col.share - 2, y, { align: "right" });
     doc.setFont("helvetica", "bold");
     doc.setTextColor(person.net >= 0 ? 13 : 190, person.net >= 0 ? 148 : 60, person.net >= 0 ? 136 : 60);
-    doc.text((person.net >= 0 ? "+" : "-") + money(Math.abs(person.net)), right - 2, y, { align: "right" });
+    doc.text((person.net >= 0 ? "+" : "-") + money(Math.abs(person.net)), col.net - 2, y, { align: "right" });
     y += 7;
     doc.setDrawColor(226, 232, 240);
     doc.line(left, y - 3, right, y - 3);

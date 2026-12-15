@@ -306,7 +306,7 @@ export default function ItineraryView({
   const [expensePaidBy, setExpensePaidBy] = useState(splitParticipants[0]);
   const [expenseSplitAmong, setExpenseSplitAmong] = useState<string[]>(splitParticipants);
   const [newParticipantName, setNewParticipantName] = useState("");
-  const [splitShareFeedback, setSplitShareFeedback] = useState<"copied" | "" | "error">("");
+  const [splitShareFeedback, setSplitShareFeedback] = useState<"" | "error">("");
 
   // States for camera access and daily photos
   const [activeCameraDay, setActiveCameraDay] = useState<number | null>(null);
@@ -793,17 +793,6 @@ export default function ItineraryView({
       "Calculated with TripBalancing.in"
     ];
     return lines.join("\n");
-  };
-
-  const handleCopySplitCosts = async () => {
-    try {
-      await navigator.clipboard.writeText(buildSplitCostMessage());
-      setSplitShareFeedback("copied");
-      setTimeout(() => setSplitShareFeedback(""), 2500);
-    } catch {
-      setSplitShareFeedback("error");
-      setTimeout(() => setSplitShareFeedback(""), 2500);
-    }
   };
 
   const handleShareSplitCostsOnWhatsApp = () => {
@@ -1580,15 +1569,6 @@ export default function ItineraryView({
                   >
                     <Share2 className="w-3.5 h-3.5" /> Share PDF
                   </button>
-                  <button
-                    type="button"
-                    disabled={!(itinerary.loggedExpenses || []).length}
-                    onClick={handleCopySplitCosts}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-white/80 px-3 py-1.5 text-xs font-extrabold text-teal-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 dark:border-teal-900/60 dark:bg-slate-950/60 dark:text-teal-300"
-                    title="Copy settlement message"
-                  >
-                    <Copy className="w-3.5 h-3.5" /> {splitShareFeedback === "copied" ? "Copied!" : "Copy"}
-                  </button>
                 </div>
               </div>
 
@@ -1648,7 +1628,7 @@ export default function ItineraryView({
                   <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Add expenses below to see who owes whom.</p>
                 );
               })()}
-              {splitShareFeedback === "error" && <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Could not copy automatically. Please use the WhatsApp button.</p>}
+              {splitShareFeedback === "error" && <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Could not generate or share the expense PDF. Please try again.</p>}
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-900 pb-4">
