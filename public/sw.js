@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tripbalancing-v3';
+const CACHE_NAME = 'tripbalancing-v4';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_ASSETS = [
@@ -10,6 +10,8 @@ const PRECACHE_ASSETS = [
   '/logo.svg',
   '/icon-192.png',
   '/icon-512.png',
+  '/icon-maskable-192.png',
+  '/icon-maskable-512.png',
   '/apple-touch-icon.png',
   '/favicon-32x32.png'
 ];
