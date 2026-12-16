@@ -1253,6 +1253,17 @@ export const exportPremiumTravelPDF = async (
     }
 
     if (type === "attraction") {
+      // Destination-specific Bali landmarks must be matched before broad category rules.
+      // Use distinct, destination-relevant imagery instead of the generic random fallback.
+      if (norm.includes("tanah lot")) {
+        return "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=600&h=400&q=80";
+      }
+      if (norm.includes("uluwatu")) {
+        return "https://images.unsplash.com/photo-1605649487212-47bdab064df7?auto=format&fit=crop&w=600&h=400&q=80";
+      }
+      if (norm.includes("tegallalang") || norm.includes("tegalalang") || norm.includes("rice terrace")) {
+        return "https://images.unsplash.com/photo-1519331379826-f10be5486c6f?auto=format&fit=crop&w=600&h=400&q=80";
+      }
       if (norm.includes("taj mahal") || norm.includes("taj") || norm.includes("agra")) {
         return "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=600&h=400&q=80";
       }
@@ -1313,18 +1324,25 @@ export const exportPremiumTravelPDF = async (
       if (norm.includes("mountain") || norm.includes("peak") || norm.includes("alps") || norm.includes("himalaya") || norm.includes("volcano") || norm.includes("fuji") || norm.includes("rock") || norm.includes("canyon") || norm.includes("trek") || norm.includes("hiking")) {
         return "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&h=400&q=80";
       }
-      const attractions = [
-        "https://images.unsplash.com/photo-1554907914-1b72b9c313ee?auto=format&fit=crop&w=600&h=400&q=80",
-        "https://images.unsplash.com/photo-1566121318534-7d89613665a8?auto=format&fit=crop&w=600&h=400&q=80",
-        "https://images.unsplash.com/photo-1519331379826-f10be5486c6f?auto=format&fit=crop&w=600&h=400&q=80",
-        "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&h=400&q=80"
-      ];
-      let sum = 0;
-      for (let i = 0; i < norm.length; i++) sum += norm.charCodeAt(i);
-      return attractions[sum % attractions.length];
+      // Unknown attraction names must not receive an unrelated landmark/landscape photo.
+      // The PDF renderer displays its branded placeholder when no suitable photo exists.
+      return "";
     }
 
     if (type === "food") {
+      // Common Balinese dishes use dish-category imagery rather than unrelated random food photos.
+      if (norm.includes("dadar gulung")) {
+        return "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=600&h=400&q=80";
+      }
+      if (norm.includes("satay") || norm.includes("sate") || norm.includes("babi guling") || norm.includes("bebek betutu") || norm.includes("rendang") || norm.includes("lawar")) {
+        return "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&h=400&q=80";
+      }
+      if (norm.includes("gado-gado") || norm.includes("gado gado")) {
+        return "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=600&h=400&q=80";
+      }
+      if (norm.includes("nasi goreng") || norm.includes("mie goreng") || norm.includes("indonesian rice")) {
+        return "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=600&h=400&q=80";
+      }
       if (norm.includes("pasta") || norm.includes("pizza") || norm.includes("spaghetti") || norm.includes("lasagna") || norm.includes("ravioli") || norm.includes("italian") || norm.includes("risotto") || norm.includes("macaroni") || norm.includes("bolognese") || norm.includes("pesto")) {
         return "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&h=400&q=80";
       }
@@ -1373,15 +1391,8 @@ export const exportPremiumTravelPDF = async (
       if (norm.includes("cocktail") || norm.includes("wine") || norm.includes("beer") || norm.includes("juice") || norm.includes("smoothie")) {
         return "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=600&h=400&q=80";
       }
-      const foods = [
-        "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=600&h=400&q=80",
-        "https://images.unsplash.com/photo-1601050690597-df056fb4ce78?auto=format&fit=crop&w=600&h=400&q=80",
-        "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&h=400&q=80",
-        "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&h=400&q=80"
-      ];
-      let sum = 0;
-      for (let i = 0; i < norm.length; i++) sum += norm.charCodeAt(i);
-      return foods[sum % foods.length];
+      // Unknown dishes must not be assigned arbitrary, potentially misleading food photos.
+      return "";
     }
 
     if (type === "hotel") {
