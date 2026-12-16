@@ -119,7 +119,7 @@ export default function MyAccountModal({ isOpen, user, onClose, onUserUpdated, o
               </label>
               <div className="block text-sm font-medium text-slate-700 dark:text-slate-200">Registered email
                 <div className="mt-2 flex min-h-11 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
-                  <Mail className="h-4 w-4 shrink-0 text-slate-400" /><span className="min-w-0 break-all">{user?.email || "Not available"}</span><span className="ml-auto shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Verified account</span>
+                  <Mail className="h-4 w-4 shrink-0 text-slate-400" /><span className="min-w-0 break-all">{user?.email || "Not available"}</span><span className="ml-auto shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Login email</span>
                 </div>
               </div>
             </div>
