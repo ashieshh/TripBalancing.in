@@ -4,38 +4,33 @@ import { Sun, Moon } from "lucide-react";
 export default function ThemeToggle() {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = localStorage.getItem("tripbalancing_theme");
-    if (saved === "dark") return "dark";
-    if (saved === "light") return "light";
-    // Default to light
-    return "light";
+    return saved === "dark" ? "dark" : "light";
   });
 
   useEffect(() => {
     const root = window.document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
+    root.classList.toggle("dark", theme === "dark");
     localStorage.setItem("tripbalancing_theme", theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prev => (prev === "light" ? "dark" : "light"));
-  };
-
+  const isDark = theme === "dark";
   return (
-    <button
-      id="theme-toggle-btn"
-      onClick={toggleTheme}
-      className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors text-slate-700 dark:text-slate-300"
-      title={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
-    >
-      {theme === "light" ? (
-        <Moon className="w-5 h-5" />
-      ) : (
-        <Sun className="w-5 h-5" />
-      )}
-    </button>
+    <div className="flex items-center justify-between gap-3 rounded-lg py-1">
+      <span className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        {isDark ? "Dark Theme" : "Light Theme"}
+      </span>
+      <button
+        id="account-theme-toggle"
+        type="button"
+        role="switch"
+        aria-checked={isDark}
+        onClick={() => setTheme((current) => current === "light" ? "dark" : "light")}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-4 focus:ring-teal-500/20 ${isDark ? "bg-teal-600" : "bg-slate-300"}`}
+        aria-label="Toggle light and dark theme"
+      >
+        <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${isDark ? "translate-x-6" : "translate-x-1"}`} />
+      </button>
+    </div>
   );
 }
