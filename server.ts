@@ -8099,7 +8099,7 @@ function buildTravelAssistantContext(itinerary: any): string {
 }
 
 function needsLiveTravelResearch(message: string): boolean {
-  return /\b(weather|forecast|rain|temperature|climate|open now|opening hours?|closed today|current|currently|latest|today|tonight|tomorrow|this weekend|availability|available|booking|reservation|ticket|price|cost|fare|rate|traffic|road closure|strike|delay|schedule|timetable|event|festival|restaurant|cafe|hotel|hostel|attraction|nearby|near me|directions|route|visa|entry requirement|travel advisory|safety alert)\b/i.test(message);
+  return /\b(weather|forecast|rain|temperature|climate|open now|opening hours?|closed today|current|currently|latest|today|tonight|tomorrow|this weekend|availability|available|booking|reservation|ticket|price|cost|fare|rate|traffic|road closure|strike|delay|schedule|timetable|event|festival|restaurant|cafe|hotel|hostel|attraction|places to visit|things to do|best places|where to eat|museum|tour|excursion|sightseeing|nearby|near me|directions|route|visa|entry requirement|travel advisory|safety alert)\b/i.test(message);
 }
 
 function getGroundedTravelSources(response: any): Array<{ title: string; url: string }> {
