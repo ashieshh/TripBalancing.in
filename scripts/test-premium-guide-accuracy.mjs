@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const server = readFileSync("server.ts", "utf8");
+const weather = readFileSync("src/components/DestinationWeather.tsx", "utf8");
+const itineraryView = readFileSync("src/components/ItineraryView.tsx", "utf8");
+const pdf = readFileSync("src/utils/pdfGenerator.ts", "utf8");
+
+assert.match(server, /DAY-LEVEL GEOGRAPHY:/);
+assert.match(server, /DAY-TO-DAY VARIETY:/);
+assert.match(server, /HOTEL PRICE TRANSPARENCY:/);
+assert.match(server, /FLIGHT \/ TRAIN ASSUMPTIONS:/);
+assert.match(weather, /rolling forecast from today, not a prediction for your selected trip dates/i);
+assert.match(itineraryView, /Indicative Travel Time \(not a ticket schedule\)/);
+assert.match(pdf, /Nightly rates are per room, not per traveler/i);
+assert.match(pdf, /INDICATIVE TRANSIT TIME/);
+
+console.log("Premium Guide itinerary, hotel, transit and weather accuracy checks passed.");
