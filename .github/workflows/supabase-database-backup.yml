@@ -1,0 +1,75 @@
+name: Scheduled Supabase Database Backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export and encrypt database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check required secrets
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Missing SUPABASE_DB_URL repository secret"; exit 1; }
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE" || { echo "::error::Missing BACKUP_ENCRYPTION_PASSPHRASE repository secret"; exit 1; }
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Export database schema, data and custom roles
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          supabase db dump --remote="$SUPABASE_DB_URL" --role-only --file backup/roles.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy \
+            -x "storage.buckets_vectors" -x "storage.vector_indexes" \
+            --file backup/data.sql
+          test -s backup/roles.sql
+          test -s backup/schema.sql
+          test -s backup/data.sql
+          printf 'Backup created at %s UTC\n' "$(date -u +%FT%TZ)" > backup/README.txt
+
+      - name: Create encrypted archive
+        shell: bash
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          tar -czf tripbalancing-db-backup.tar.gz -C backup .
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \
+            -pass env:BACKUP_ENCRYPTION_PASSPHRASE \
+            -in tripbalancing-db-backup.tar.gz \
+            -out "tripbalancing-db-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.enc"
+          sha256sum tripbalancing-db-backup-*.tar.gz.enc > backup-sha256.txt
+          rm -f tripbalancing-db-backup.tar.gz
+          rm -rf backup
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tripbalancing-supabase-db-backup-${{ github.run_id }}
+          path: |
+            tripbalancing-db-backup-*.tar.gz.enc
+            backup-sha256.txt
+          if-no-files-found: error
+          retention-days: 30
