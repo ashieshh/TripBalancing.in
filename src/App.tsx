@@ -4,6 +4,7 @@ import {
   ChevronRight, Calendar, Landmark, Info, ExternalLink, Moon, Sun, AlertCircle, Crown, Zap, Users, ShieldCheck, Star, Gift, CircleHelp
 } from "lucide-react";
 import { TripBalancingLogo } from "./components/TripBalancingLogo";
+import ThemeToggle from "./components/ThemeToggle";
 import AccountPage from "./components/AccountPage";
 import { Itinerary, TripInput, TripRecord } from "./types";
 import { db, isRealSupabaseConfigured, TripRevisionConflictError } from "./lib/supabase";
