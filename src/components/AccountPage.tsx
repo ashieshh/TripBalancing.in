@@ -19,7 +19,7 @@ const passwordRules = [
 
 export default function AccountPage({ page, user, onBack, onUserUpdated }: AccountPageProps) {
   const currentName = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.fullName || user?.displayName || "";
-  const emailName = String(user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\\b\\w/g, (c) => c.toUpperCase());
+  const emailName = String(user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   const [name, setName] = useState(currentName);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
