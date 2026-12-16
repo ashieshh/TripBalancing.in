@@ -4,7 +4,7 @@ import {
   ChevronRight, Calendar, Landmark, Info, ExternalLink, Moon, Sun, AlertCircle, Crown, Zap, Users, ShieldCheck, Star, Gift, CircleHelp
 } from "lucide-react";
 import { TripBalancingLogo } from "./components/TripBalancingLogo";
-import MyAccountModal from "./components/MyAccountModal";
+import AccountPage from "./components/AccountPage";
 import { Itinerary, TripInput, TripRecord } from "./types";
 import { db, isRealSupabaseConfigured, TripRevisionConflictError } from "./lib/supabase";
 import TripForm from "./components/TripForm";
@@ -241,7 +241,8 @@ export default function App() {
   const [activeTripIsReadOnly, setActiveTripIsReadOnly] = useState<boolean>(false);
   const [showBuddyInviteModal, setShowBuddyInviteModal] = useState<boolean>(false);
   const [showGoogleContactsModal, setShowGoogleContactsModal] = useState<boolean>(false);
-  const [showMyAccountModal, setShowMyAccountModal] = useState<boolean>(false);
+  const [accountPage, setAccountPage] = useState<"profile" | "settings" | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   
   // API generation & DB saving states
   const [generating, setGenerating] = useState(false);
@@ -1085,31 +1086,27 @@ export default function App() {
               </button>
             )}
 
-            <button
-              id="header-my-account-btn"
-              type="button"
-              onClick={() => setShowMyAccountModal(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900"
-              title="My Account"
-            >
-              <UserCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">My Account</span>
-            </button>
-
-            {/* Profile Details */}
-            <div className="flex items-center gap-3 pl-3 border-l border-slate-200 dark:border-slate-800">
-              <div className="hidden sm:block text-right">
-                <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{getUserDisplayName(user)}</span>
-              </div>
-              
+            <div className="relative">
               <button
-                id="header-logout-btn"
-                onClick={handleSignOut}
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                title="Sign Out"
+                id="header-my-account-btn"
+                type="button"
+                aria-label="My Account"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-800 dark:hover:bg-teal-950/30"
+                title="My Account"
               >
-                <LogOut className="w-5 h-5" />
+                <UserCircle className="h-5 w-5 text-teal-700 dark:text-teal-400" />
               </button>
+              {accountMenuOpen && (
+                <div role="menu" aria-label="My Account" className="absolute right-0 z-[90] mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-950">
+                  <button type="button" role="menuitem" onClick={() => { setAccountPage("profile"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Profile</button>
+                  <button type="button" role="menuitem" onClick={() => { setAccountPage("settings"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Settings</button>
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); handleSignOut(); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-rose-700 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40">Sign Out</button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1154,6 +1151,15 @@ export default function App() {
 
       {/* Content Body */}
       <main className="max-w-7xl min-[1920px]:max-w-[1800px] min-[2560px]:max-w-[2400px] mx-auto px-4 sm:px-6 py-8">
+        {accountPage ? (
+          <AccountPage
+            page={accountPage}
+            user={user}
+            onBack={() => setAccountPage(null)}
+            onUserUpdated={(updatedUser) => setUser(updatedUser)}
+          />
+        ) : (
+          <>
         
         {/* Error Notification */}
         {dataActionError && (
@@ -1370,6 +1376,8 @@ export default function App() {
           </div>
         )}
 
+          </>
+        )}
       </main>
       {/* Footer */}
       <footer className="print:hidden border-t border-slate-150 dark:border-slate-900 bg-white dark:bg-slate-950 py-10 transition-colors mt-12 text-xs">
@@ -1429,13 +1437,7 @@ export default function App() {
       </footer>
 
       <Suspense fallback={null}>
-        <MyAccountModal
-          isOpen={showMyAccountModal}
-          user={user}
-          onClose={() => setShowMyAccountModal(false)}
-          onUserUpdated={(updatedUser) => setUser(updatedUser)}
-          onSignOut={handleSignOut}
-        />
+
         <UserGuideModal
           isOpen={showUserGuide}
           onClose={() => setShowUserGuide(false)}
