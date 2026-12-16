@@ -16,7 +16,7 @@
     "test:security": "node scripts/step5-security-static-test.mjs",
     "test:attraction-calendar": "node --import tsx scripts/test-attraction-calendar.mjs",
     "test:pdf-report": "node scripts/test-pdf-report-safety.mjs",
-    "test:quality": "npm run test:pwa-icons && npm run test:variants && npm run test:scenarios && npm run test:seo && npm run test:security && npm run test:production-auth && npm run test:email-safety && npm run test:api-rate-limits && npm run test:attraction-calendar && npm run test:pdf-report && npm run test:phase1 && npm run test:profile-loading && npm run test:startup-dom && npm run test:location-autocomplete && npm run test:expense-split && npm run test:expense-split-pdf && npm run test:hotel-tiers && npm run test:pdf-images && npm run test:premium-guide-accuracy && npm run test:trip-save-status && npm run test:daily-navigation && npm run test:iso-country-codes && npm run test:signup-region-migration",
+    "test:quality": "npm run test:pwa-icons && npm run test:variants && npm run test:scenarios && npm run test:seo && npm run test:security && npm run test:production-auth && npm run test:email-safety && npm run test:api-rate-limits && npm run test:attraction-calendar && npm run test:pdf-report && npm run test:phase1 && npm run test:profile-loading && npm run test:startup-dom && npm run test:location-autocomplete && npm run test:expense-split && npm run test:expense-split-pdf && npm run test:hotel-tiers && npm run test:pdf-images && npm run test:premium-guide-accuracy && npm run test:trip-save-status && npm run test:daily-navigation && npm run test:iso-country-codes && npm run test:signup-region-migration && npm run test:rls-policy-optimization",
     "prebuild": "tsx scripts/build-agoda-city-index.ts && node scripts/generate-seo-pages.mjs && node scripts/generate-pwa-icons.mjs",
     "test:phase1": "node --import tsx scripts/test-phase1-currency-migration.mjs",
     "test:profile-loading": "node scripts/test-profile-loading.mjs",
@@ -33,7 +33,8 @@
     "test:daily-navigation": "node scripts/test-daily-navigation.mjs",
     "test:iso-country-codes": "node scripts/test-iso-country-codes.mjs",
     "test:premium-guide-accuracy": "node scripts/test-premium-guide-accuracy.mjs",
-    "test:signup-region-migration": "node scripts/test-signup-region-migration.mjs"
+    "test:signup-region-migration": "node scripts/test-signup-region-migration.mjs",
+    "test:rls-policy-optimization": "node scripts/test-rls-policy-optimization.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
