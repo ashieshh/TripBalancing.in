@@ -15,7 +15,7 @@ const checks = [
   ["answers disclose missing live verification", /couldn't retrieve verifiable live sources/.test(server)],
   ["fallback avoids fabricated destination facts", /don't want to guess about travel details/.test(server)],
   ["existing chat UI continues calling the same endpoint", /fetch\("\/api\/itinerary-chat"/.test(ui),
-  ["existing itinerary chat remains in place", /AI Travel Assistant/.test(ui))
+  ["existing itinerary chat remains in place", /AI Travel Assistant/.test(ui)]
 ];
 
 for (const [label, passed] of checks) {
