@@ -14,8 +14,8 @@ const expected = [
 ];
 
 for (const [index, table, column] of expected) {
-  const statement = \`create index if not exists \${index} on public.\${table} (\${column})\`;
-  assert.ok(normalized.includes(statement), \`Missing expected index \${index}\`);
+  const statement = `create index if not exists ${index} on public.${table} (${column})`;
+  assert.ok(normalized.includes(statement), `Missing expected index ${index}`);
 }
 
 assert.ok(normalized.includes('begin;'), 'Migration must be transactional');
