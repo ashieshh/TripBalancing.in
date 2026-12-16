@@ -432,6 +432,23 @@ export default function ItineraryView({
         const parts = line.split(boldRegex);
         content = parts.map((part, i) => i % 2 === 1 ? <strong key={i} className="font-extrabold text-slate-900 dark:text-white">{part}</strong> : part);
       }
+      // Make live-research source URLs usable without rendering arbitrary HTML.
+      if (/https?:\/\//i.test(line)) {
+        const urlRegex = /(https?:\/\/[^\s]+)/gi;
+        const parts = line.split(urlRegex);
+        content = parts.map((part, i) => {
+          if (!/^https?:\/\//i.test(part)) return part;
+          const safeUrl = part.replace(/[),.;]+$/, "");
+          const suffix = part.slice(safeUrl.length);
+          try {
+            const parsed = new URL(safeUrl);
+            if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return part;
+            return <React.Fragment key={i}><a href={parsed.toString()} target="_blank" rel="noopener noreferrer" className="text-teal-700 dark:text-teal-300 underline break-all">{safeUrl}</a>{suffix}</React.Fragment>;
+          } catch {
+            return part;
+          }
+        });
+      }
       return <p key={idx} className="mb-1 leading-relaxed text-xs">{content}</p>;
     });
   };
