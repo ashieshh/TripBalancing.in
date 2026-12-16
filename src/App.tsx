@@ -1089,28 +1089,12 @@ export default function App() {
               id="header-my-account-btn"
               type="button"
               onClick={() => setShowMyAccountModal(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900"
-              title="My Account"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-800 dark:hover:bg-teal-950/30"
+              title="Open account settings"
             >
-              <UserCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">My Account</span>
+              <UserCircle className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+              <span>Account</span>
             </button>
-
-            {/* Profile Details */}
-            <div className="flex items-center gap-3 pl-3 border-l border-slate-200 dark:border-slate-800">
-              <div className="hidden sm:block text-right">
-                <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{getUserDisplayName(user)}</span>
-              </div>
-              
-              <button
-                id="header-logout-btn"
-                onClick={handleSignOut}
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                title="Sign Out"
-              >
-                <LogOut className="w-5 h-5" />
-              </button>
-            </div>
           </div>
 
         </div>
