@@ -44,6 +44,8 @@ export interface ExpenseSummary {
   /** Exact decimal total for all expenses actually included in settlement. */
   total: string;
   settlements: ExpenseSettlement[];
+  /** Expenses accepted by the same per-entry validation and overflow checks as the balances. */
+  acceptedExpenses: LoggedExpense[];
 }
 
 /**
@@ -56,10 +58,11 @@ export function calculateExpenseSummary(
   expenses: LoggedExpense[]
 ): ExpenseSummary {
   const names = [...new Set(participants.map((name) => name.trim()).filter(Boolean))];
-  if (!names.length) return { total: "0.00", settlements: [] };
+  if (!names.length) return { total: "0.00", settlements: [], acceptedExpenses: [] };
 
   const balances = new Map<string, number>(names.map((name) => [name, 0]));
   let acceptedTotalCents = 0n;
+  const acceptedExpenses: LoggedExpense[] = [];
 
   for (const expense of expenses) {
     const totalCents = getSafeExpenseCents(expense.amount);
@@ -85,6 +88,7 @@ export function calculateExpenseSummary(
     if (safe) {
       for (const [name, cents] of nextBalances) balances.set(name, cents);
       acceptedTotalCents += BigInt(totalCents);
+      acceptedExpenses.push(expense);
     }
   }
 
@@ -114,7 +118,7 @@ export function calculateExpenseSummary(
   }
 
   const total = String(acceptedTotalCents / 100n) + "." + (acceptedTotalCents % 100n).toString().padStart(2, "0");
-  return { total, settlements };
+  return { total, settlements, acceptedExpenses };
 }
 
 /** Return the validated total for one itinerary day using settlement rules. */
