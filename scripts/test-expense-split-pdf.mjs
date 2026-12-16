@@ -21,4 +21,31 @@ const uneven = buildExpenseSplitReportData(["A", "B", "C"], [{
   description: "Taxi", paidBy: "A", splitAmong: ["A", "B", "C"]
 }]);
 assert.deepEqual(uneven.participants.map((person) => person.share), [3.34, 3.33, 3.33]);
+
+const maxSafeExpense = {
+  id: "max-safe", dayNumber: 1, category: "Other",
+  amount: Number.MAX_SAFE_INTEGER / 100,
+  description: "Largest safe-cent expense", paidBy: "A", splitAmong: ["B"]
+};
+const invalidLegacyExpense = {
+  id: "invalid-legacy", dayNumber: 1, category: "Food", amount: 1.234,
+  description: "Invalid legacy amount", paidBy: "A", splitAmong: participants
+};
+const overflowRejectedExpense = {
+  id: "overflow-rejected", dayNumber: 1, category: "Other", amount: 0.01,
+  description: "Must not appear in PDF", paidBy: "A", splitAmong: ["B"]
+};
+const filtered = buildExpenseSplitReportData(
+  ["A", "B"],
+  [maxSafeExpense, invalidLegacyExpense, overflowRejectedExpense]
+);
+assert.equal(filtered.total, "90071992547409.91");
+assert.deepEqual(filtered.expenses, [maxSafeExpense],
+  "PDF expense details must include only entries accepted by settlement validation");
+assert.equal(filtered.participants[0].paid, Number.MAX_SAFE_INTEGER / 100);
+assert.equal(filtered.participants[1].share, Number.MAX_SAFE_INTEGER / 100);
+assert.deepEqual(filtered.settlements, [
+  { from: "B", to: "A", amount: Number.MAX_SAFE_INTEGER / 100 }
+]);
+
 console.log("Expense split PDF report calculations passed.");
