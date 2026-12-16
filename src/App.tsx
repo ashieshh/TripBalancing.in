@@ -1051,7 +1051,7 @@ export default function App() {
               <span className="hidden min-[500px]:inline">Guide</span>
             </button>
 
-            <ThemeToggle />
+            {/* Theme control is available inside the account menu. */}
 
             {/* Admin Portal Header Button for Verified Admins */}
             {isAdminVerified && (
@@ -1094,15 +1094,22 @@ export default function App() {
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
                 onClick={() => setAccountMenuOpen((open) => !open)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-800 dark:hover:bg-teal-950/30"
+                className="inline-flex max-w-[190px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-800 dark:hover:bg-teal-950/30"
                 title="My Account"
               >
-                <UserCircle className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+                <UserCircle className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400" />
+                <span className="max-w-[130px] truncate text-sm font-semibold">{getUserDisplayName(user)}</span>
+                <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${accountMenuOpen ? "rotate-90" : "rotate-0"}`} />
               </button>
               {accountMenuOpen && (
-                <div role="menu" aria-label="My Account" className="absolute right-0 z-[90] mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-950">
+                <div role="menu" aria-label="My Account" className="absolute right-0 z-[90] mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-950">
+                  <div className="border-b border-slate-100 px-3 pb-2.5 pt-1 dark:border-slate-800">
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{getUserDisplayName(user)}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{user?.email || ""}</p>
+                  </div>
                   <button type="button" role="menuitem" onClick={() => { setAccountPage("profile"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Profile</button>
                   <button type="button" role="menuitem" onClick={() => { setAccountPage("settings"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Settings</button>
+                  <div className="px-3 py-2"><ThemeToggle /></div>
                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                   <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); handleSignOut(); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-rose-700 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40">Sign Out</button>
                 </div>
