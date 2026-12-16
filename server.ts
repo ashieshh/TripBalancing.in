@@ -8177,7 +8177,7 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
     const sources = liveResearch ? getGroundedTravelSources(response) : [];
     const sourceText = sources.length
       ? "\n\n**Sources checked**\n" + sources.map((source, index) =>
-          (index + 1) + ". [" + source.title.replace(/[\[\]]/g, "") + "](" + source.url + ")"
+          (index + 1) + ". " + source.title.replace(/[\[\]]/g, "") + " — " + source.url
         ).join("\n")
       : liveResearch
         ? "\n\n*I couldn't retrieve verifiable live sources for this answer. Please confirm time-sensitive details with the official provider before travelling.*"
