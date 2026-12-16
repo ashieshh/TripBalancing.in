@@ -190,6 +190,9 @@ export default function DestinationWeather({ destination, startDate, endDate }: 
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
             Live forecast and smart packing recommendations for &ldquo;{destination}&rdquo;, powered by Open-Meteo.
           </p>
+          <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed">
+            This is a rolling forecast from today, not a prediction for your selected trip dates. Recheck closer to departure; conditions can change.
+          </p>
         </div>
 
         {/* Date Context Badge */}

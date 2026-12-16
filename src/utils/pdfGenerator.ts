@@ -1572,7 +1572,7 @@ export const exportPremiumTravelPDF = async (
       ? { label: "TRAVELING FROM", val: String(itinerary.origin).toUpperCase(), color: [147, 51, 234] }
       : { label: "VERSION CONTROL", val: "V1.0 PLATINUM", color: [100, 116, 139] },
     ...(itinerary.originToDestinationDuration && itinerary.originToDestinationDuration !== "N/A"
-      ? [{ label: "TRAVEL TRANSIT TIME", val: String(itinerary.originToDestinationDuration).toUpperCase(), color: [236, 72, 153] }]
+      ? [{ label: "INDICATIVE TRANSIT TIME", val: String(itinerary.originToDestinationDuration).toUpperCase(), color: [236, 72, 153] }]
       : [])
   ];
 
@@ -1688,8 +1688,9 @@ export const exportPremiumTravelPDF = async (
   const overviewHasAgodaRates = [itinerary.hotelRecommendations?.budget, itinerary.hotelRecommendations?.midRange, itinerary.hotelRecommendations?.luxury].some((list: any) => Array.isArray(list) && list.some((h: any) => h?.source === "agoda"));
   const hotelSummaryText = overviewHasAgodaRates
     ? `For your stay in ${itinerary.destination || "destination"}, TripBalancing found live Agoda hotel options for your selected dates. Section 04 shows current Agoda nightly rates, property ratings and booking links. Availability, taxes and cancellation terms can still change until booking is completed.`
-    : `For your stay in ${itinerary.destination || "destination"}, we have compiled a premium index of options. Our recommended prime choices range from highly rated Budget selections up to ultra-luxury resort villas. For booking links and estimated nightly rate guidance, consult Section 04 of this guide. Rates are planning estimates, not live availability or guaranteed booking prices.`;
-  doc.text(doc.splitTextToSize(hotelSummaryText, 170), marginX + 5, y + 11.5);
+    : `For your stay in ${itinerary.destination || "destination"}, we have compiled a reference index of Budget, Mid-range and Luxury options. Section 04 shows estimated nightly rates and booking links. Rates are planning estimates, not live availability or guaranteed booking prices.`;
+  const hotelBudgetNote = "Nightly rates are per room, not per traveler. A hotel listed here is not automatically within your trip allowance: compare its rate × rooms × nights, plus taxes and fees, with your total accommodation budget before booking.";
+  doc.text(doc.splitTextToSize(`${hotelSummaryText} ${hotelBudgetNote}`, 170), marginX + 5, y + 11.5);
   y += 34;
 
   // Emergency & Phrase Card split

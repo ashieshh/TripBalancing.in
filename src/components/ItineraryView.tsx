@@ -970,7 +970,7 @@ export default function ItineraryView({
                 {itinerary.originToDestinationDuration && itinerary.originToDestinationDuration !== "N/A" && (
                   <p className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-violet-650/40 backdrop-blur-md rounded-full text-white border border-violet-500/30">
                     <Clock className="w-3.5 h-3.5 shrink-0 text-violet-200" />
-                    <span>Est. Travel Time: <strong className="font-extrabold text-violet-100">{itinerary.originToDestinationDuration}</strong></span>
+                    <span>Indicative Travel Time (not a ticket schedule): <strong className="font-extrabold text-violet-100">{itinerary.originToDestinationDuration}</strong></span>
                   </p>
                 )}
               </div>
