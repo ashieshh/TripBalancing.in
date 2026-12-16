@@ -12,37 +12,33 @@ export interface ExpenseSplitReportData {
   total: string;
   participants: ExpenseSplitParticipantReport[];
   settlements: ReturnType<typeof calculateExpenseSummary>["settlements"];
+  expenses: LoggedExpense[];
 }
-const toCents = (amount: number): number | null => {
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const cents = Math.round(amount * 100);
-  return Number.isSafeInteger(cents) && Math.abs(amount * 100 - cents) < 1e-7 ? cents : null;
-};
-
 /** Build per-person figures with the same equal-split and cent-remainder rules as settlement calculation. */
 export function buildExpenseSplitReportData(participants: string[], expenses: LoggedExpense[]): ExpenseSplitReportData {
   const names = [...new Set(participants.map((name) => name.trim()).filter(Boolean))];
+  const summary = calculateExpenseSummary(names, expenses);
+  const acceptedExpenses = summary.acceptedExpenses;
   const paid = new Map(names.map((name) => [name, 0]));
   const shares = new Map(names.map((name) => [name, 0]));
-  for (const expense of expenses) {
-    const cents = toCents(Number(expense.amount));
-    if (cents === null || !names.length) continue;
+  for (const expense of acceptedExpenses) {
+    const cents = Math.round(Number(expense.amount) * 100);
     const payer = names.includes(expense.paidBy || "") ? expense.paidBy! : names[0];
     const selected = [...new Set((expense.splitAmong || names).filter((name) => names.includes(name)))];
     const splitAmong = selected.length ? selected : names;
-    paid.set(payer, (paid.get(payer) || 0) + cents);
     const baseShare = Math.floor(cents / splitAmong.length);
     let remainder = cents - baseShare * splitAmong.length;
+    paid.set(payer, (paid.get(payer) || 0) + cents);
     for (const name of splitAmong) {
       const share = baseShare + (remainder > 0 ? 1 : 0);
       if (remainder > 0) remainder--;
       shares.set(name, (shares.get(name) || 0) + share);
     }
   }
-  const summary = calculateExpenseSummary(names, expenses);
   return {
     total: summary.total,
     settlements: summary.settlements,
+    expenses: acceptedExpenses,
     participants: names.map((name) => {
       const paidCents = paid.get(name) || 0;
       const shareCents = shares.get(name) || 0;
@@ -52,8 +48,8 @@ export function buildExpenseSplitReportData(participants: string[], expenses: Lo
 }
 
 export async function exportExpenseSplitPDF(itinerary: Itinerary, participants: string[], currencySymbol: string): Promise<{ blob: Blob; filename: string }> {
-  const expenses = itinerary.loggedExpenses || [];
-  const report = buildExpenseSplitReportData(participants, expenses);
+  const report = buildExpenseSplitReportData(participants, itinerary.loggedExpenses || []);
+  const expenses = report.expenses;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const left = 16;
   const right = 194;
