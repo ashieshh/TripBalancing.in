@@ -8,7 +8,6 @@ import AccountPage from "./components/AccountPage";
 import { Itinerary, TripInput, TripRecord } from "./types";
 import { db, isRealSupabaseConfigured, TripRevisionConflictError } from "./lib/supabase";
 import TripForm from "./components/TripForm";
-import ThemeToggle from "./components/ThemeToggle";
 import type { LegalTab } from "./components/LegalAndSupportModal";
 import { BuddyInvitation } from "./types";
 import { isTripSavedById } from "./utils/tripSaveStatus";
@@ -90,15 +89,21 @@ export default function App() {
     verifyAdminAccess();
   }, [user?.id]);
 
+  const [activeTheme, setActiveTheme] = useState<"light" | "dark">(() => {
+    return localStorage.getItem("tripbalancing_theme") === "dark" ? "dark" : "light";
+  });
+
+  const applyTheme = (theme: "light" | "dark") => {
+    setActiveTheme(theme);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("tripbalancing_theme", theme);
+  };
+
   // Initialize theme choice on initial load
   useEffect(() => {
-    const saved = localStorage.getItem("tripbalancing_theme") || "light";
-    const root = window.document.documentElement;
-    if (saved === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
+    const saved = localStorage.getItem("tripbalancing_theme") === "dark" ? "dark" : "light";
+    setActiveTheme(saved);
+    document.documentElement.classList.toggle("dark", saved === "dark");
   }, []);
 
   // Premium Subscription state
@@ -1051,8 +1056,6 @@ export default function App() {
               <span className="hidden min-[500px]:inline">Guide</span>
             </button>
 
-            <ThemeToggle />
-
             {/* Admin Portal Header Button for Verified Admins */}
             {isAdminVerified && (
               <button
@@ -1090,19 +1093,36 @@ export default function App() {
               <button
                 id="header-my-account-btn"
                 type="button"
-                aria-label="My Account"
+                aria-label={`Account menu for ${getUserDisplayName(user)}`}
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
                 onClick={() => setAccountMenuOpen((open) => !open)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-800 dark:hover:bg-teal-950/30"
+                className="inline-flex max-w-[190px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 focus:outline-none focus:ring-4 focus:ring-teal-500/10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-800 dark:hover:bg-teal-950/30"
                 title="My Account"
               >
-                <UserCircle className="h-5 w-5 text-teal-700 dark:text-teal-400" />
+                <UserCircle className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400" />
+                <span className="max-w-[130px] truncate text-sm font-semibold">{getUserDisplayName(user)}</span>
               </button>
               {accountMenuOpen && (
-                <div role="menu" aria-label="My Account" className="absolute right-0 z-[90] mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-950">
+                <div role="menu" aria-label="My Account" className="absolute right-0 z-[90] mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-950">
                   <button type="button" role="menuitem" onClick={() => { setAccountPage("profile"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Profile</button>
                   <button type="button" role="menuitem" onClick={() => { setAccountPage("settings"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Settings</button>
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  <div className="px-3 py-2">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Appearance</p>
+                    <div className="flex items-center justify-between gap-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
+                      <span>Light theme</span>
+                      <button type="button" role="switch" aria-checked={activeTheme === "light"} aria-label="Light theme" onClick={() => applyTheme("light")} className={`relative h-6 w-11 rounded-full transition-colors ${activeTheme === "light" ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"}`}>
+                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${activeTheme === "light" ? "translate-x-5" : "translate-x-0.5"}`} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
+                      <span>Dark theme</span>
+                      <button type="button" role="switch" aria-checked={activeTheme === "dark"} aria-label="Dark theme" onClick={() => applyTheme("dark")} className={`relative h-6 w-11 rounded-full transition-colors ${activeTheme === "dark" ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"}`}>
+                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${activeTheme === "dark" ? "translate-x-5" : "translate-x-0.5"}`} />
+                      </button>
+                    </div>
+                  </div>
                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                   <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); handleSignOut(); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-rose-700 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40">Sign Out</button>
                 </div>
