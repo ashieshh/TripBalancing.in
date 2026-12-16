@@ -8049,8 +8049,8 @@ function chatText(value: any, maxLength = 500): string {
 function buildTravelAssistantContext(itinerary: any): string {
   const summary: Record<string, any> = {};
   const fields = [
-    "destination", "origin", "startDate", "endDate", "budgetAmount",
-    "budgetCurrency", "travelers", "travelStyle", "accommodation",
+    "destination", "origin", "startDate", "endDate", "budgetAmount", "budget", "totalBudget",
+    "budgetCurrency", "currency", "budgetPerPerson", "travelers", "travelStyle", "accommodation",
     "dietaryPreferences", "accessibilityNeeds", "interests", "estimatedBudgetBreakdown",
     "hotelRecommendations", "transportationSuggestions", "placesToVisit",
     "localFood", "packingChecklist", "travelTips"
@@ -8193,7 +8193,7 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
     const destination = chatText(itinerary?.destination || "your destination", 120);
     const fallbackReply = "I’m temporarily unable to generate an AI answer about **" + destination +
       "**. I don't want to guess about travel details or show you made-up weather, prices, opening hours or availability. Please try again shortly. For time-sensitive details, check the official venue or transport provider before making plans.";
-    return res.status(503).json({
+    return res.json({
       response: fallbackReply,
       error: "The AI Travel Assistant is temporarily unavailable. Please try again shortly.",
       code: "TRAVEL_ASSISTANT_UNAVAILABLE",
