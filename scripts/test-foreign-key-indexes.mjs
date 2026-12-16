@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const sql = readFileSync(new URL('../STEP13_FOREIGN_KEY_INDEXES.sql', import.meta.url), 'utf8');
+const normalized = sql.toLowerCase().replace(/\\s+/g, ' ');
 
 const expected = [
   ['failed_admin_access_logs_user_id_idx', 'failed_admin_access_logs', 'user_id'],
@@ -13,18 +14,14 @@ const expected = [
 ];
 
 for (const [index, table, column] of expected) {
-  const statement = new RegExp(
-    'create\\s+index\\s+if\\s+not\\s+exists\\s+' + index +
-    '\\s+on\\s+public\\.' + table + '\\s*\\(' + column + '\\)',
-    'i'
-  );
-  assert.match(sql, statement, `Missing expected index ${index}`);
+  const statement = `create index if not exists ${index} on public.${table} (${column})`;
+  assert.ok(normalized.includes(statement), `Missing expected index ${index}`);
 }
 
-assert.match(sql, /begin\\s*;/i, 'Migration must be transactional');
-assert.match(sql, /commit\\s*;/i, 'Migration must commit');
-assert.match(sql, /do\\s+NOT\\s+apply\\s+to\\s+production\\s+until\\s+separately\\s+approved/i);
-assert.equal((sql.match(/create\\s+index/gi) ?? []).length, 6, 'Expected exactly six indexes');
+assert.ok(normalized.includes('begin;'), 'Migration must be transactional');
+assert.ok(normalized.includes('commit;'), 'Migration must commit');
+assert.match(sql, /do NOT apply to production until separately approved/i);
+assert.equal((normalized.match(/create index if not exists/g) ?? []).length, 6, 'Expected exactly six indexes');
 assert.doesNotMatch(sql, /drop\\s+index|drop\\s+table|delete\\s+from|truncate\\s+/i);
 
 console.log('Step 13 foreign-key index migration checks passed.');
