@@ -1108,21 +1108,18 @@ export default function App() {
                   <button type="button" role="menuitem" onClick={() => { setAccountPage("profile"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Profile</button>
                   <button type="button" role="menuitem" onClick={() => { setAccountPage("settings"); setAccountMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300">Settings</button>
                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                  <div className="px-3 py-2">
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Appearance</p>
-                    <div className="flex items-center justify-between gap-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
-                      <span>Light theme</span>
-                      <button type="button" role="switch" aria-checked={activeTheme === "light"} aria-label="Light theme" onClick={() => applyTheme("light")} className={`relative h-6 w-11 rounded-full transition-colors ${activeTheme === "light" ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"}`}>
-                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${activeTheme === "light" ? "translate-x-5" : "translate-x-0.5"}`} />
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
-                      <span>Dark theme</span>
-                      <button type="button" role="switch" aria-checked={activeTheme === "dark"} aria-label="Dark theme" onClick={() => applyTheme("dark")} className={`relative h-6 w-11 rounded-full transition-colors ${activeTheme === "dark" ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"}`}>
-                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${activeTheme === "dark" ? "translate-x-5" : "translate-x-0.5"}`} />
-                      </button>
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-label={`Switch to ${activeTheme === "light" ? "dark" : "light"} theme`}
+                    onClick={() => applyTheme(activeTheme === "light" ? "dark" : "light")}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-200 dark:hover:bg-teal-950/40 dark:hover:text-teal-300"
+                  >
+                    <span>{activeTheme === "light" ? "Light Theme" : "Dark Theme"}</span>
+                    <span className={`relative h-6 w-11 rounded-full transition-colors ${activeTheme === "dark" ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"}`}>
+                      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${activeTheme === "dark" ? "translate-x-5" : "translate-x-0.5"}`} />
+                    </span>
+                  </button>
                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                   <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); handleSignOut(); }} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-rose-700 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40">Sign Out</button>
                 </div>
