@@ -29,8 +29,8 @@ const checks = [
   ["full itinerary primary failures log redacted Gemini provider metadata", /Gemini itinerary primary failure/.test(server) && /primaryDiagnostics = getGeminiProviderDiagnostics\(primaryError\)/.test(server)],
   ["full itinerary fallback failures log both provider errors without raw SDK objects", /Gemini itinerary fallback failure/.test(server) && /fallbackDiagnostics = getGeminiProviderDiagnostics\(fallbackError\)/.test(server) && /primaryProvider: primaryDiagnostics/.test(server) && /fallbackProvider: fallbackDiagnostics/.test(server)],
   ["full itinerary diagnostics preserve the existing bounded fallback attempt", /45_000/.test(server) && /bypassCooldownForSingleFallbackAttempt/.test(server)],
-  ["full itinerary fallback defaults to Gemini 3.5 Flash Lite", /GEMINI_ITINERARY_FALLBACK_MODEL \|\| "gemini-3\\.5-flash-lite"/.test(server)],
-  ["legacy unavailable Gemini 2.5 Flash Lite override is remapped", /configuredFallback === "gemini-2\\.5-flash-lite"[\\s\\S]*?\? "gemini-3\\.5-flash-lite"/.test(server)],
+  ["full itinerary fallback defaults to Gemini 3.5 Flash Lite", server.includes('GEMINI_ITINERARY_FALLBACK_MODEL || "gemini-3.5-flash-lite"')],
+  ["legacy unavailable Gemini 2.5 Flash Lite override is remapped", server.includes('configuredFallback === "gemini-2.5-flash-lite"') && server.includes('? "gemini-3.5-flash-lite"')],
 
 ];
 
