@@ -2713,8 +2713,24 @@ export const exportPremiumTravelPDF = async (
     const budgetIntro = (itinerary as any).isAiBudgetPlanner
       ? `This financial blueprint separates the AI recommended safe budget (${plannedBudgetText}) from the realistic estimated trip cost (${estimatedCostText}). The difference is a recommended safety buffer for normal price variation, not unused or leftover money. Category values below reconcile to the realistic estimate. Prices remain estimates and may vary with dates, availability, exchange rates, and booking time.`
       : `This financial blueprint separates your planned budget (${plannedBudgetText}) from the realistic estimated trip cost (${estimatedCostText}). The category values below are reconciled to the calculated estimate, not forced into the planned amount. Estimated shortfall: ${shortfallText}. Prices remain estimates and may vary with dates, availability, exchange rates, and booking time.`;
+    const partySize = Math.max(1, Number(itinerary.travelers) || 1);
+    const partyTotal = parseVal((itinerary as any).realisticEstimatedCost || b.total);
+    const perTravelerAverage = partyTotal > 0 ? partyTotal / partySize : 0;
+    const partyCostDisclosure = partyTotal > 0
+      ? `All category amounts and the estimated trip total are for the entire party of ${partySize}. Average per-traveler share: ${currencySym}${Math.round(perTravelerAverage).toLocaleString()} (a planning average, not an individual booking quote).`
+      : `Party size: ${partySize}. Total and per-traveler costs are estimates; confirm the final amounts before booking.`;
+    const visaInsuranceDisclosure = parseVal((b as any).visaAndInsurance) > 0
+      ? "Visa and travel insurance are combined in this estimate; eligibility, visa fees and insurance premiums must be checked separately for each traveler."
+      : "";
+    const financialDisclosure = [partyCostDisclosure, visaInsuranceDisclosure].filter(Boolean).join(" ");
     doc.text(doc.splitTextToSize(budgetIntro, 180), marginX, y);
     y += 24;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(71, 85, 105);
+    const disclosureLines = doc.splitTextToSize(financialDisclosure, 180);
+    doc.text(disclosureLines, marginX, y);
+    y += disclosureLines.length * 3.5 + 5;
 
     // Visual indicators of budget categories
     const styleFinancialCopy: Record<string, { accommodation: string; food: string; activities: string; transit: string }> = {
