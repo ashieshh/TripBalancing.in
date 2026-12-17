@@ -407,8 +407,12 @@ export default function ItineraryView({
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || "Failed to fetch response.");
+        const errorData = await res.json().catch(() => ({}));
+        const retryAfter = Number(errorData.retryAfterSeconds || 0);
+        const retryHint = retryAfter > 0
+          ? ` Please wait about ${Math.ceil(retryAfter / 60) > 1 ? `${Math.ceil(retryAfter / 60)} minutes` : `${retryAfter} seconds`} before trying again.`
+          : "";
+        throw new Error((errorData.error || "Failed to fetch response.") + retryHint);
       }
 
       const data = await res.json();

@@ -249,6 +249,25 @@ export default function App() {
   const [showGoogleContactsModal, setShowGoogleContactsModal] = useState<boolean>(false);
   const [accountPage, setAccountPage] = useState<"profile" | "settings" | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!accountMenuContainerRef.current?.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [accountMenuOpen]);
   
   // API generation & DB saving states
   const [generating, setGenerating] = useState(false);
@@ -1090,7 +1109,7 @@ export default function App() {
               </button>
             )}
 
-            <div className="relative">
+            <div className="relative" ref={accountMenuContainerRef}>
               <button
                 id="header-my-account-btn"
                 type="button"

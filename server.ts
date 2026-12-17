@@ -8095,7 +8095,7 @@ function buildTravelAssistantContext(itinerary: any): string {
       }))
     : [];
 
-  return JSON.stringify(summary, null, 2).slice(0, 18_000);
+  return JSON.stringify(summary, null, 2).slice(0, 10_000);
 }
 
 function needsLiveTravelResearch(message: string): boolean {
@@ -8138,12 +8138,12 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
     const liveResearch = needsLiveTravelResearch(currentMessage);
     const itineraryContext = buildTravelAssistantContext(itinerary);
     const safeHistory = Array.isArray(history)
-      ? history.slice(-10).filter((item: any) =>
+      ? history.slice(-6).filter((item: any) =>
           item && (item.role === "user" || item.role === "model") &&
           typeof (item.text || item.content) === "string"
         ).map((item: any) => ({
           role: item.role,
-          parts: [{ text: chatText(item.text || item.content, 1200) }]
+          parts: [{ text: chatText(item.text || item.content, 700) }]
         }))
       : [];
 
@@ -8188,17 +8188,14 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
       sources
     });
   } catch (error: any) {
-    console.warn("AI Travel Assistant request failed:", error);
-    const { itinerary } = req.body || {};
-    const destination = chatText(itinerary?.destination || "your destination", 120);
-    const fallbackReply = "I’m temporarily unable to generate an AI answer about **" + destination +
-      "**. I don't want to guess about travel details or show you made-up weather, prices, opening hours or availability. Please try again shortly. For time-sensitive details, check the official venue or transport provider before making plans.";
-    return res.json({
-      response: fallbackReply,
-      error: "The AI Travel Assistant is temporarily unavailable. Please try again shortly.",
-      code: "TRAVEL_ASSISTANT_UNAVAILABLE",
-      retryable: true
+    const failure = geminiHttpErrorPayload(error);
+    const status = failure.classified.kind === "quota" ? 429 : failure.status;
+    console.warn("AI Travel Assistant request failed:", {
+      kind: failure.classified.kind,
+      message: failure.classified.message,
+      retryAfterSeconds: failure.classified.retryAfterSeconds || null
     });
+    return res.status(status).json(failure.body);
   }
 });
 
