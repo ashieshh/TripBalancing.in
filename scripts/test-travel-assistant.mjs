@@ -17,7 +17,7 @@ const checks = [
   ["Google Search is only enabled for live questions", /liveResearch \? \{ tools: \[\{ googleSearch: \{\} \}\] \} : \{\}/.test(server)],
   ["grounded sources are extracted", /function getGroundedTravelSources/.test(server) && /groundingChunks/.test(server)],
   ["answers disclose missing live verification", /couldn't retrieve verifiable live sources/.test(server)],
-  ["fallback avoids fabricated destination facts", /don't want to guess about travel details/.test(server)],
+  ["provider failures preserve classified retry details", /failure\.classified\.kind/.test(server) && /retryAfterSeconds/.test(server)],
   ["existing chat UI continues calling the same endpoint", /fetch\("\/api\/itinerary-chat"/.test(ui)],
   ["existing itinerary chat remains in place", /AI Travel Assistant/.test(ui)],
   ["account menu closes on outside click and Escape", /closeOnOutsideClick/.test(app) && /closeOnEscape/.test(app) && /accountMenuContainerRef/.test(app)]
