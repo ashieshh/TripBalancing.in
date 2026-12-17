@@ -8160,7 +8160,7 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
       "TRIP CONTEXT (JSON DATA):\n" + itineraryContext;
 
     const response = await generateContentWithRetry(ai, {
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash",
+      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
       contents: [
         ...safeHistory,
         { role: "user", parts: [{ text: currentMessage }] }
