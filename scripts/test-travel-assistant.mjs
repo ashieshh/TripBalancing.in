@@ -7,7 +7,7 @@ const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 
 const checks = [
   ["chat route remains authenticated", /app\.post\("\/api\/itinerary-chat", verifyUserAuth/.test(server)],
-  ["AI Travel Assistant uses Gemini 3.5 Flash Lite by default", /model: process\.env\.GEMINI_MODEL \|\| "gemini-3\.5-flash-lite"/.test(server)],
+  ["AI Travel Assistant uses Gemini 3.5 Flash Lite by default", /const diagnosticModel = process\.env\.GEMINI_MODEL \|\| "gemini-3\.5-flash-lite"/.test(server) && /model: diagnosticModel/.test(server)],
   ["itinerary context is bounded and structured", /function buildTravelAssistantContext/.test(server) && /slice\(0, 21\)/.test(server)],
   ["user message length is validated", /message\.length > 2000/.test(server)],
   ["history is bounded to the latest six messages", /history\.slice\(-6\)/.test(server)],
