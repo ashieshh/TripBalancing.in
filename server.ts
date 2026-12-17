@@ -435,8 +435,8 @@ function safeGeminiDiagnosticValue(value: any, maxLength = 500): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   return value
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED_API_KEY]")
-    .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [REDACTED]")
-    .replace(/([?&](?:key|api_key|token)=)[^&\\s]+/gi, "$1[REDACTED]")
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
+    .replace(/([?&](?:key|api_key|token)=)[^&\s]+/gi, "$1[REDACTED]")
     .slice(0, maxLength);
 }
 
