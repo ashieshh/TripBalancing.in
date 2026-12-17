@@ -7,7 +7,7 @@ const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 
 const checks = [
   ["chat route remains authenticated", /app\.post\("\/api\/itinerary-chat", verifyUserAuth/.test(server)],
-  ["AI Travel Assistant uses Gemini 3.5 Flash Lite by default", /model: process\.env\.GEMINI_MODEL \|\| "gemini-3\.5-flash-lite"/.test(server)],
+  ["AI Travel Assistant uses Gemini 3.5 Flash Lite by default", /const diagnosticModel = process\.env\.GEMINI_MODEL \|\| "gemini-3\.5-flash-lite"/.test(server) && /model: diagnosticModel/.test(server)],
   ["itinerary context is bounded and structured", /function buildTravelAssistantContext/.test(server) && /slice\(0, 21\)/.test(server)],
   ["user message length is validated", /message\.length > 2000/.test(server)],
   ["history is bounded to the latest six messages", /history\.slice\(-6\)/.test(server)],
@@ -21,7 +21,12 @@ const checks = [
   ["provider failures preserve classified retry details", /failure\.classified\.kind/.test(server) && /retryAfterSeconds/.test(server)],
   ["existing chat UI continues calling the same endpoint", /fetch\("\/api\/itinerary-chat"/.test(ui)],
   ["existing itinerary chat remains in place", /AI Travel Assistant/.test(ui)],
-  ["account menu closes on outside click and Escape", /closeOnOutsideClick/.test(app) && /closeOnEscape/.test(app) && /accountMenuContainerRef/.test(app)]
+  ["account menu closes on outside click and Escape", /closeOnOutsideClick/.test(app) && /closeOnEscape/.test(app) && /accountMenuContainerRef/.test(app)],
+  ["Gemini diagnostics record model and live-research mode", /model: diagnosticModel/.test(server) && /liveResearch: diagnosticLiveResearch/.test(server)],
+  ["Gemini diagnostics extract provider status, code, message and reasons", /function getGeminiProviderDiagnostics/.test(server) && /providerStatus:/.test(server) && /providerCode:/.test(server) && /providerMessage:/.test(server) && /providerReasons/.test(server)],
+  ["Gemini diagnostics redact API keys and bearer tokens", /REDACTED_API_KEY/.test(server) && /Bearer/.test(server) && /REDACTED/.test(server)],
+  ["Gemini diagnostics avoid raw errors and request contents", /Never log request contents/.test(server) && /getGeminiProviderDiagnostics\(error\)/.test(server)],
+
 ];
 
 for (const [label, passed] of checks) {

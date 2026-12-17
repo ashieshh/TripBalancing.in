@@ -431,6 +431,46 @@ function classifyGeminiError(error: any): GeminiServiceError {
   );
 }
 
+function safeGeminiDiagnosticValue(value: any, maxLength = 500): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  return value
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED_API_KEY]")
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
+    .replace(/([?&](?:key|api_key|token)=)[^&\s]+/gi, "$1[REDACTED]")
+    .slice(0, maxLength);
+}
+
+// Extract only provider error metadata. Never log request contents, prompts,
+// itinerary data, headers, credentials, or the raw SDK error object.
+function getGeminiProviderDiagnostics(error: any) {
+  const original = error instanceof GeminiServiceError ? error.original : error;
+  if (!original) {
+    return { providerDetailsAvailable: false, providerStatus: null, providerCode: null, providerMessage: null, providerReasons: [] };
+  }
+  const payload = original?.error && typeof original.error === "object" ? original.error : original;
+  const details = Array.isArray(payload?.details) ? payload.details : [];
+  const providerReasons = details
+    .map((detail: any) => detail?.reason || detail?.metadata?.reason ||
+      (typeof detail?.["@type"] === "string" ? detail["@type"].split("/").pop() : null))
+    .filter((value: any) => typeof value === "string" && value.length > 0)
+    .map((value: string) => safeGeminiDiagnosticValue(value, 120))
+    .filter(Boolean)
+    .slice(0, 8);
+  const retryDelay = original?.retryAfterSeconds ?? original?.retryDelay ??
+    details.find((detail: any) => detail?.retryDelay)?.retryDelay ?? null;
+  const code = payload?.code ?? original?.code ?? original?.statusCode;
+  return {
+    providerDetailsAvailable: true,
+    providerStatus: safeGeminiDiagnosticValue(payload?.status || original?.status, 100),
+    providerCode: typeof code === "number" ? code : safeGeminiDiagnosticValue(String(code ?? ""), 40),
+    providerMessage: safeGeminiDiagnosticValue(payload?.message || original?.message),
+    providerReasons,
+    providerRetryAfter: safeGeminiDiagnosticValue(
+      typeof retryDelay === "string" || typeof retryDelay === "number" ? String(retryDelay) : "", 80
+    )
+  };
+}
+
 function geminiHttpErrorPayload(error: any) {
   const classified = classifyGeminiError(error);
   const codeMap: Record<GeminiFailureKind, string> = {
@@ -8123,6 +8163,8 @@ function getGroundedTravelSources(response: any): Array<{ title: string; url: st
 
 // AI Itinerary Chat Follow-up Endpoint
 app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
+  let diagnosticLiveResearch: boolean | null = null;
+  const diagnosticModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   try {
     const { itinerary, message, history } = req.body || {};
     if (!itinerary || typeof itinerary !== "object" || Array.isArray(itinerary) ||
@@ -8136,6 +8178,7 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
     const ai = getGeminiClient();
     const currentMessage = message.trim();
     const liveResearch = needsLiveTravelResearch(currentMessage);
+    diagnosticLiveResearch = liveResearch;
     const itineraryContext = buildTravelAssistantContext(itinerary);
     const safeHistory = Array.isArray(history)
       ? history.slice(-6).filter((item: any) =>
@@ -8160,7 +8203,7 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
       "TRIP CONTEXT (JSON DATA):\n" + itineraryContext;
 
     const response = await generateContentWithRetry(ai, {
-      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      model: diagnosticModel,
       contents: [
         ...safeHistory,
         { role: "user", parts: [{ text: currentMessage }] }
@@ -8193,7 +8236,10 @@ app.post("/api/itinerary-chat", verifyUserAuth, async (req, res) => {
     console.warn("AI Travel Assistant request failed:", {
       kind: failure.classified.kind,
       message: failure.classified.message,
-      retryAfterSeconds: failure.classified.retryAfterSeconds || null
+      retryAfterSeconds: failure.classified.retryAfterSeconds || null,
+      model: diagnosticModel,
+      liveResearch: diagnosticLiveResearch,
+      ...getGeminiProviderDiagnostics(error)
     });
     return res.status(status).json(failure.body);
   }
