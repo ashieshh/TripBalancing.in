@@ -608,16 +608,36 @@ async function generateItineraryWithModelFallback(
       ? configuredFallback
       : alternateFallback;
 
+    const primaryDiagnostics = getGeminiProviderDiagnostics(primaryError);
+    console.warn("[Gemini itinerary primary failure]", JSON.stringify({
+      model: options.model,
+      kind: primaryFailure.kind,
+      ...primaryDiagnostics
+    }));
     console.warn(
       `[Gemini itinerary fallback] Primary model "${options.model}" failed (${primaryFailure.kind}); trying one bounded request with "${fallbackModel}".`
     );
 
-    return await generateItineraryContentWithDeadline(
-      ai,
-      { ...options, model: fallbackModel },
-      45_000,
-      true
-    );
+    try {
+      return await generateItineraryContentWithDeadline(
+        ai,
+        { ...options, model: fallbackModel },
+        45_000,
+        true
+      );
+    } catch (fallbackError: any) {
+      const fallbackFailure = classifyGeminiError(fallbackError);
+      const fallbackDiagnostics = getGeminiProviderDiagnostics(fallbackError);
+      console.error("[Gemini itinerary fallback failure]", JSON.stringify({
+        primaryModel: options.model,
+        primaryKind: primaryFailure.kind,
+        primaryProvider: primaryDiagnostics,
+        fallbackModel,
+        fallbackKind: fallbackFailure.kind,
+        fallbackProvider: fallbackDiagnostics
+      }));
+      throw fallbackFailure;
+    }
   }
 }
 

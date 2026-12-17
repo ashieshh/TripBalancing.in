@@ -26,6 +26,9 @@ const checks = [
   ["Gemini diagnostics extract provider status, code, message and reasons", /function getGeminiProviderDiagnostics/.test(server) && /providerStatus:/.test(server) && /providerCode:/.test(server) && /providerMessage:/.test(server) && /providerReasons/.test(server)],
   ["Gemini diagnostics redact API keys and bearer tokens", /REDACTED_API_KEY/.test(server) && /Bearer/.test(server) && /REDACTED/.test(server)],
   ["Gemini diagnostics avoid raw errors and request contents", /Never log request contents/.test(server) && /getGeminiProviderDiagnostics\(error\)/.test(server)],
+  ["full itinerary primary failures log redacted Gemini provider metadata", /Gemini itinerary primary failure/.test(server) && /primaryDiagnostics = getGeminiProviderDiagnostics\(primaryError\)/.test(server)],
+  ["full itinerary fallback failures log both provider errors without raw SDK objects", /Gemini itinerary fallback failure/.test(server) && /fallbackDiagnostics = getGeminiProviderDiagnostics\(fallbackError\)/.test(server) && /primaryProvider: primaryDiagnostics/.test(server) && /fallbackProvider: fallbackDiagnostics/.test(server)],
+  ["full itinerary diagnostics preserve the existing bounded fallback attempt", /45_000/.test(server) && /bypassCooldownForSingleFallbackAttempt/.test(server)],
 
 ];
 
