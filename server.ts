@@ -602,10 +602,15 @@ async function generateItineraryWithModelFallback(
       throw primaryFailure;
     }
 
-    const configuredFallback = String(process.env.GEMINI_ITINERARY_FALLBACK_MODEL || "gemini-2.5-flash-lite").trim();
+    const configuredFallback = String(process.env.GEMINI_ITINERARY_FALLBACK_MODEL || "gemini-3.5-flash-lite").trim();
+    // gemini-2.5-flash-lite is no longer available to new users. Remap a
+    // lingering legacy environment override so production cannot select it.
+    const supportedFallback = configuredFallback === "gemini-2.5-flash-lite"
+      ? "gemini-3.5-flash-lite"
+      : configuredFallback;
     const alternateFallback = "gemini-2.5-flash";
-    const fallbackModel = configuredFallback && configuredFallback !== options.model
-      ? configuredFallback
+    const fallbackModel = supportedFallback && supportedFallback !== options.model
+      ? supportedFallback
       : alternateFallback;
 
     const primaryDiagnostics = getGeminiProviderDiagnostics(primaryError);
