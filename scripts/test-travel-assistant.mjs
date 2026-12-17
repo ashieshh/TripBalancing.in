@@ -21,10 +21,10 @@ const checks = [
   ["provider failures preserve classified retry details", /failure\.classified\.kind/.test(server) && /retryAfterSeconds/.test(server)],
   ["existing chat UI continues calling the same endpoint", /fetch\("\/api\/itinerary-chat"/.test(ui)],
   ["existing itinerary chat remains in place", /AI Travel Assistant/.test(ui)],
-  ["account menu closes on outside click and Escape", /closeOnOutsideClick/.test(app) && /closeOnEscape/.test(app) && /accountMenuContainerRef/.test(app)]
+  ["account menu closes on outside click and Escape", /closeOnOutsideClick/.test(app) && /closeOnEscape/.test(app) && /accountMenuContainerRef/.test(app)],
   ["Gemini diagnostics record model and live-research mode", /model: diagnosticModel/.test(server) && /liveResearch: diagnosticLiveResearch/.test(server)],
   ["Gemini diagnostics extract provider status, code, message and reasons", /function getGeminiProviderDiagnostics/.test(server) && /providerStatus:/.test(server) && /providerCode:/.test(server) && /providerMessage:/.test(server) && /providerReasons/.test(server)],
-  ["Gemini diagnostics redact API keys and bearer tokens", /REDACTED_API_KEY/.test(server) && /Bearer \\[REDACTED\\]/.test(server)],
+  ["Gemini diagnostics redact API keys and bearer tokens", /REDACTED_API_KEY/.test(server) && /Bearer \\\[REDACTED\\\]/.test(server)],
   ["Gemini diagnostics avoid raw errors and request contents", /Never log request contents/.test(server) && /getGeminiProviderDiagnostics\(error\)/.test(server)],
 
 ];
