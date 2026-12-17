@@ -10,9 +10,15 @@ assert.match(server, /DAY-LEVEL GEOGRAPHY:/);
 assert.match(server, /DAY-TO-DAY VARIETY:/);
 assert.match(server, /HOTEL PRICE TRANSPARENCY:/);
 assert.match(server, /FLIGHT \/ TRAIN ASSUMPTIONS:/);
+assert.match(server, /DATE-SPECIFIC EVENTS & HOLIDAY VALIDATION:/);
+assert.match(server, /DATE-AWARE ARRIVAL & DEPARTURE:/);
+
 assert.match(weather, /rolling forecast from today, not a prediction for your selected trip dates/i);
 assert.match(itineraryView, /Indicative Travel Time \(not a ticket schedule\)/);
 assert.match(pdf, /Nightly rates are per room, not per traveler/i);
 assert.match(pdf, /INDICATIVE TRANSIT TIME/);
+assert.match(pdf, /entire party of/);
+assert.match(pdf, /Average per-traveler share/);
+assert.match(pdf, /Visa and travel insurance are combined/);
 
 console.log("Premium Guide itinerary, hotel, transit and weather accuracy checks passed.");
