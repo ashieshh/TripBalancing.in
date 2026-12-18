@@ -2652,7 +2652,11 @@ export const exportPremiumTravelPDF = async (
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.2);
       doc.setTextColor(100, 116, 139);
-      doc.text(doc.splitTextToSize(hotelDesc, 126).slice(0, 1), contentX, y + 22.5);\n      doc.setFont("helvetica", "bold");\n      doc.setFontSize(6.1);\n      doc.setTextColor(hotelFitsAllowance ? 5 : 180, hotelFitsAllowance ? 120 : 83, hotelFitsAllowance ? 85 : 9);\n      doc.text(fitSingleLineText(doc, hotelStayLabel, 126, 6.1, 5).text, contentX, y + 27.5);
+      doc.text(doc.splitTextToSize(hotelDesc, 126).slice(0, 1), contentX, y + 22.5);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.1);
+      doc.setTextColor(hotelFitsAllowance ? 5 : 180, hotelFitsAllowance ? 120 : 83, hotelFitsAllowance ? 85 : 9);
+      doc.text(fitSingleLineText(doc, hotelStayLabel, 126, 6.1, 5).text, contentX, y + 27.5);
 
       const bookingUrl = (() => {
         try {
