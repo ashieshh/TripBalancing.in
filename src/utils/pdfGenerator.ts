@@ -2641,10 +2641,18 @@ export const exportPremiumTravelPDF = async (
       drawCenteredBadge(doc, contentX + 90, y + 14.5, 40, 5, cardComfortLabel.toUpperCase(), undefined, [254, 243, 199], [217, 119, 6], "hotel");
 
       const hotelDesc = String(hotel.description || (hotel?.source === "agoda" ? `Live Agoda rate. Open the Agoda booking link in TripBalancing to verify room type, taxes and cancellation terms.` : `${comfortLabel} option. Verify live availability, room type, taxes and cancellation terms before booking.`));
+      // Show the estimated full-stay cost for all planned rooms beside every hotel.
+      // This makes the comparison actionable instead of asking travelers to calculate it themselves.
+      const hotelNightlyRate = parseVal(String(hotel.pricePerNight || ""));
+      const hotelFullStayTotal = hotelNightlyRate > 0 ? hotelNightlyRate * hotelRooms * hotelNights : 0;
+      const hotelFitsAllowance = hotelFullStayTotal > 0 && hotelFullStayTotal <= accommodationAllowance;
+      const hotelStayLabel = hotelFullStayTotal > 0
+        ? `Full stay (${hotelRooms} rooms × ${hotelNights} nights): ${currencySym}${Math.round(hotelFullStayTotal).toLocaleString()} — ${hotelFitsAllowance ? "within" : "above"} trip allowance`
+        : `Full-stay cost unavailable — compare rate × rooms × nights with trip allowance`;
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.2);
       doc.setTextColor(100, 116, 139);
-      doc.text(doc.splitTextToSize(hotelDesc, 126).slice(0, 1), contentX, y + 23.0);
+      doc.text(doc.splitTextToSize(hotelDesc, 126).slice(0, 1), contentX, y + 22.5);\n      doc.setFont("helvetica", "bold");\n      doc.setFontSize(6.1);\n      doc.setTextColor(hotelFitsAllowance ? 5 : 180, hotelFitsAllowance ? 120 : 83, hotelFitsAllowance ? 85 : 9);\n      doc.text(fitSingleLineText(doc, hotelStayLabel, 126, 6.1, 5).text, contentX, y + 27.5);
 
       const bookingUrl = (() => {
         try {
