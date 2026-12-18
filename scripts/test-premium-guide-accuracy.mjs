@@ -23,6 +23,8 @@ assert.match(pdf, /Nightly rates are per room, not per traveler/i);
 assert.match(pdf, /INDICATIVE TRANSIT TIME/);
 assert.match(pdf, /entire party of/);
 assert.match(pdf, /Average per-traveler share/);
-assert.match(pdf, /Visa and travel insurance are combined/);\nassert.match(pdf, /Full stay/);\nassert.match(pdf, /within.*trip allowance|above.*trip allowance/);
+assert.match(pdf, /Visa and travel insurance are combined/);
+assert.match(pdf, /Full stay/);
+assert.match(pdf, /within.*trip allowance|above.*trip allowance/);
 
 console.log("Premium Guide itinerary, hotel, transit and weather accuracy checks passed.");
