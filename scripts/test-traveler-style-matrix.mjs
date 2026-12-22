@@ -22,7 +22,7 @@ const cases = [
   ['Honeymoon', 'Budget'],
   ['Honeymoon', 'Luxury'],
   ['Family', 'Adventure'],
-  ['Family', 'Nightlife'],
+  ['Family', 'Beach Escape'],
   ['Friends', 'Backpacker'],
   ['Friends', 'Luxury'],
   ['Solo', 'Luxury'],
