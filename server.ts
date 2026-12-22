@@ -8332,6 +8332,10 @@ async function setupVite() {
 // repair/validation code used by production. Importing the module in test mode
 // must never bind a port or start Vite.
 export const itineraryQualityTestHooks = {
+  // Expose the existing generation gates only to NODE_ENV=test imports.
+  // These exports do not change production execution or HTTP/API behaviour.
+  validateGeneratedItinerary,
+  applyTravelerTypePersonalization,
   validateFinalUserFacingItinerary,
   blockingFinalQualityErrors,
   repairFinalScheduleCompleteness,
