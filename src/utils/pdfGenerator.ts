@@ -3444,10 +3444,16 @@ export const exportPremiumTravelPDF = async (
   doc.setTextColor(148, 163, 184);
   doc.text("POWERED BY TRIPBALANCING COMPANION ENGINE", marginX + 43, y + 155.8);
 
-  // Known attraction closure warnings are placed in the PDF itself. These rules
-  // cover selected fixed/weekly Rome closures only; they are not live availability.
+  // Provider-sourced venue hours and confirmed closure warnings are disclosed
+  // together, with source attribution and a clear reminder about exceptional hours.
   const closureConflicts = findKnownAttractionClosureConflicts(itinerary);
-  if (closureConflicts.length) {
+  const geoapifyHoursRows = (Array.isArray(itinerary.days) ? itinerary.days : [])
+    .flatMap((day: any) => Array.isArray(day?.activities) ? day.activities : [])
+    .filter((activity: any) => activity?.venueAvailability?.provider === "geoapify"
+      && activity?.venueAvailability?.status === "hours_available"
+      && String(activity?.venueAvailability?.openingHours || "").trim())
+    .slice(0, 12);
+  if (closureConflicts.length || geoapifyHoursRows.length) {
     doc.addPage();
     const warningPage = doc.getNumberOfPages();
     sectionStartPages[warningPage] = true;
@@ -3463,28 +3469,81 @@ export const exportPremiumTravelPDF = async (
     doc.text("IMPORTANT DATE CHECK", marginX, 19);
     doc.setFontSize(16);
     doc.setTextColor(255, 255, 255);
-    doc.text("Attraction closure conflicts", marginX, 31);
+    doc.text("Venue hours & closure checks", marginX, 31);
     let warningY = 64;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.setTextColor(71, 85, 105);
-    const intro = "The following planned visits match known fixed or weekly closure rules. These visits need to be rescheduled. This check is not a live opening-hours or ticket-availability feed.";
+    const intro = geoapifyHoursRows.length
+      ? "Opening-hours records were found for the named venues below. Coverage is not complete, and weekly hours may not include holiday, event or last-minute exceptions. Confirm the exact visit date with each official venue."
+      : "The following planned visits match known closure rules. These visits need to be rescheduled. Missing hours are treated as unknown, never as proof that a venue is closed.";
     doc.text(doc.splitTextToSize(intro, 178), marginX, warningY);
     warningY += 18;
-    closureConflicts.forEach((conflict) => {
-      const lines = doc.splitTextToSize(`${conflict.date} — ${conflict.attraction}: ${conflict.reason}`, 166);
-      const cardHeight = Math.max(14, lines.length * 4 + 8);
-      drawPremiumCard(doc, marginX, warningY, 180, cardHeight, 1.5, 1.5, [217, 119, 6], [255, 251, 235]);
+
+    if (geoapifyHoursRows.length) {
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(146, 64, 14);
-      doc.text(lines, marginX + 5, warningY + 7);
-      warningY += cardHeight + 4;
-      if (warningY > 255) {
+      doc.setFontSize(9);
+      doc.setTextColor(13, 148, 136);
+      doc.text("OPENING-HOURS RECORDS", marginX, warningY);
+      warningY += 6;
+      geoapifyHoursRows.forEach((activity: any) => {
+        const name = String(activity?.title || activity?.location || "Named venue");
+        const hours = String(activity?.venueAvailability?.openingHours || "Hours not supplied");
+        const lines = doc.splitTextToSize(`${name}: ${hours}`, 168);
+        const cardHeight = Math.max(14, lines.length * 4 + 8);
+        if (warningY + cardHeight > 260) {
+          doc.addPage();
+          warningY = 25;
+        }
+        drawPremiumCard(doc, marginX, warningY, 180, cardHeight, 1.5, 1.5, [13, 148, 136], [240, 253, 250]);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(lines, marginX + 5, warningY + 7);
+        warningY += cardHeight + 4;
+      });
+    }
+
+    if (closureConflicts.length) {
+      if (warningY + 20 > 260) {
         doc.addPage();
         warningY = 25;
       }
-    });
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(146, 64, 14);
+      doc.text("CONFIRMED CLOSURE CONFLICTS", marginX, warningY);
+      warningY += 6;
+      closureConflicts.forEach((conflict) => {
+        const lines = doc.splitTextToSize(`${conflict.date} — ${conflict.attraction}: ${conflict.reason}`, 168);
+        const cardHeight = Math.max(14, lines.length * 4 + 8);
+        if (warningY + cardHeight > 260) {
+          doc.addPage();
+          warningY = 25;
+        }
+        drawPremiumCard(doc, marginX, warningY, 180, cardHeight, 1.5, 1.5, [217, 119, 6], [255, 251, 235]);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.setTextColor(146, 64, 14);
+        doc.text(lines, marginX + 5, warningY + 7);
+        warningY += cardHeight + 4;
+      });
+    }
+
+    if (geoapifyHoursRows.length) {
+      if (warningY + 13 > 270) {
+        doc.addPage();
+        warningY = 25;
+      }
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(71, 85, 105);
+      doc.text("Opening-hours data: ", marginX, warningY + 4);
+      doc.textWithLink("Geoapify", marginX + 24, warningY + 4, { url: "https://www.geoapify.com/" });
+      doc.text(" · ", marginX + 43, warningY + 4);
+      doc.textWithLink("© OpenStreetMap contributors", marginX + 47, warningY + 4, { url: "https://www.openstreetmap.org/copyright" });
+      doc.text("Verify exceptional dates with the official venue.", marginX, warningY + 9);
+    }
   }
 
   // ==========================================

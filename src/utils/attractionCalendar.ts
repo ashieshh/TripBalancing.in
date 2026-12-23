@@ -19,6 +19,69 @@ const ROME_RULES: ClosureRule[] = [
 ];
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const OSM_WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+function weekdaysFromSelector(selector: string): number[] {
+  const found = new Set<number>();
+  const token = /\b(Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*-\s*(Mo|Tu|We|Th|Fr|Sa|Su))?\b/g;
+  for (const match of selector.matchAll(token)) {
+    const start = OSM_WEEKDAYS.indexOf(match[1]);
+    const end = match[2] ? OSM_WEEKDAYS.indexOf(match[2]) : start;
+    if (start < 0 || end < 0) continue;
+    let day = start;
+    for (let count = 0; count < 7; count++) {
+      found.add((day + 1) % 7);
+      if (day === end) break;
+      day = (day + 1) % 7;
+    }
+  }
+  return [...found];
+}
+
+/**
+ * Conservative OSM opening_hours closure extraction. It only returns a weekday
+ * when an explicit "off"/"closed" rule exists and no explicit open rule overrides it.
+ * Public-holiday selectors and unsupported conditional syntax remain unknown.
+ */
+export function parseOsmOpeningHoursClosedWeekdays(value: unknown): number[] {
+  const raw = String(value ?? "").trim();
+  if (!raw || /\b24\s*\/\s*7\b/i.test(raw)) return [];
+  const statusByWeekday = new Map<number, boolean>();
+  for (const rule of raw.split(";")) {
+    const normalized = rule.trim();
+    if (!normalized || /\bPH\b|\bSH\b/i.test(normalized)) continue;
+    const days = weekdaysFromSelector(normalized);
+    if (!days.length) continue;
+    const explicitlyClosed = /\b(off|closed)\b/i.test(normalized);
+    // OSM opening_hours rules are applied in order; later matching rules override earlier ones.
+    days.forEach((day) => statusByWeekday.set(day, !explicitlyClosed));
+  }
+  return [...statusByWeekday.entries()]
+    .filter(([, isOpen]) => !isOpen)
+    .map(([day]) => day)
+    .sort((a, b) => a - b);
+}
+
+function explicitDateClosure(openingHours: string, date: Date): boolean {
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const month = monthNames[date.getUTCMonth()];
+  const year = date.getUTCFullYear();
+  let dateSpecificStatus: boolean | undefined;
+  for (const rule of openingHours.split(";")) {
+    if (/\bPH\b|\bSH\b/i.test(rule)) continue;
+    const iso = rule.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    const named = rule.match(/\b(?:(\d{4})\s+)?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\b/i);
+    const matches = iso
+      ? Number(iso[1]) === year && Number(iso[2]) === date.getUTCMonth() + 1 && Number(iso[3]) === date.getUTCDate()
+      : Boolean(named && (!named[1] || Number(named[1]) === year)
+        && named[2].toLowerCase() === month.toLowerCase()
+        && Number(named[3]) === date.getUTCDate());
+    if (!matches) continue;
+    dateSpecificStatus = !/\b(off|closed)\b/i.test(rule);
+  }
+  return dateSpecificStatus === false;
+}
+
 const asUtcDate = (value: unknown): Date | null => {
   const raw = String(value ?? "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
@@ -47,8 +110,13 @@ function explicitVenueClosure(activity: any, date: Date): string | undefined {
       return normalized === WEEKDAYS[weekday].slice(0, 3);
     });
     if (closedWeekday) return "Venue is marked closed on this weekday by supplied venue data.";
-    const hours = source.openingHours;
-    if (hours && typeof hours === "object" && !Array.isArray(hours)) {
+    const hours = source.openingHours ?? source.opening_hours;
+    if (typeof hours === "string" && hours.trim()) {
+      if (explicitDateClosure(hours, date)) return "Venue opening-hours data marks this date as closed.";
+      if (parseOsmOpeningHoursClosedWeekdays(hours).includes(weekday)) {
+        return "Venue opening-hours data marks this weekday as closed.";
+      }
+    } else if (hours && typeof hours === "object" && !Array.isArray(hours)) {
       const value = hours[WEEKDAYS[weekday]] ?? hours[WEEKDAYS[weekday].slice(0, 3)];
       if (value === false || String(value || "").toLowerCase() === "closed") {
         return "Venue opening-hours data marks this weekday as closed.";
