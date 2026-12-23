@@ -3043,11 +3043,13 @@ export const exportPremiumTravelPDF = async (
       ...(aiSafetyBufferValue > 0 ? [{ label: "Recommended Safety Buffer", val: aiSafetyBufferText }] : [])
     ];
 
-    const flightSourceNote = itinerary.flightEstimateSource === "travelpayouts-aviasales-cache"
-      ? `Airfare source: recent cached Aviasales fare${itinerary.flightEstimateMethod ? ` (${itinerary.flightEstimateMethod})` : ""}. Not a guaranteed live booking price.`
-      : itinerary.flightEstimateSource === "route-model-fallback"
-        ? "Airfare source: planning estimate because a usable recent fare was unavailable for the selected dates."
-        : "";
+    const flightSourceNote = itinerary.flightEstimateSource === "user-provided-quote"
+      ? "Airfare source: user-entered round-trip quote for the whole party, converted to the trip currency. Confirm final fare, baggage and ticket conditions with the airline or agent."
+      : itinerary.flightEstimateSource === "travelpayouts-aviasales-cache"
+        ? `Airfare source: recent cached Aviasales fare${itinerary.flightEstimateMethod ? ` (${itinerary.flightEstimateMethod})` : ""}. Not a guaranteed live booking price.`
+        : itinerary.flightEstimateSource === "route-model-fallback"
+          ? "Airfare source: planning estimate because a usable recent fare was unavailable for the selected dates."
+          : "";
     const tableHeight = 12 + (categories.length * 4.8) + (flightSourceNote ? 7 : 0);
 
     // Consolidated Invoicing details table
