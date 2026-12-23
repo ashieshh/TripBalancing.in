@@ -621,6 +621,7 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
       <section id="wizard-travelers" className="space-y-3">
         <p className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Who is travelling?</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{TRAVELER_TYPES.map((item) => <ChoiceButton key={item.name} selected={travelerType === item.name} onClick={() => selectTravelerType(item.name)}><span className="mr-1">{item.icon}</span>{item.name}</ChoiceButton>)}</div>
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">Traveller type personalizes the itinerary; it does not add an automatic price premium. The budget changes when real cost inputs change, such as party size, dates, travel style, room occupancy or verified fares. Business class, child discounts and special room rates are not assumed without details.</p>
       </section>
 
       <section id="travel-style-section" className="space-y-3">
