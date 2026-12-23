@@ -62,3 +62,58 @@ export function findKnownAttractionClosureConflicts(itinerary: any): AttractionC
   }
   return conflicts;
 }
+
+/** Move known-closure visits to the nearest itinerary day where the same rule
+ * does not apply. If no open day exists, remove the impossible visit and warn.
+ * This is a deterministic safeguard, not a live opening-hours feed.
+ */
+export function repairKnownAttractionClosureConflicts(itinerary: any): any {
+  if (!itinerary || !Array.isArray(itinerary.days)) return itinerary;
+  const days = itinerary.days;
+  const warnings: string[] = Array.isArray(itinerary.qualityWarnings) ? itinerary.qualityWarnings : [];
+  const dateFor = (day: any, index: number): string | null => {
+    const explicit = asUtcDate(day?.date || day?.activityDate);
+    if (explicit) return explicit.toISOString().slice(0, 10);
+    const start = asUtcDate(itinerary.startDate);
+    if (!start) return null;
+    const number = Number(day?.dayNumber);
+    const offset = Number.isFinite(number) && number > 0 ? number - 1 : index;
+    return new Date(start.getTime() + offset * 86400000).toISOString().slice(0, 10);
+  };
+  const conflictFor = (day: any, index: number, activity: any): AttractionClosureConflict | undefined => {
+    const date = dateFor(day, index);
+    if (!date) return undefined;
+    return findKnownAttractionClosureConflicts({ ...itinerary, days: [{ ...day, date, activities: [activity] }] })[0];
+  };
+  for (let sourceIndex = 0; sourceIndex < days.length; sourceIndex++) {
+    const source = days[sourceIndex];
+    const originalActivities = Array.isArray(source?.activities) ? [...source.activities] : [];
+    for (const activity of originalActivities) {
+      const conflict = conflictFor(source, sourceIndex, activity);
+      if (!conflict) continue;
+      const originalDate = dateFor(source, sourceIndex) || conflict.date;
+      const candidates = days.map((day: any, index: number) => ({ day, index }))
+        .filter(({ index }) => index !== sourceIndex)
+        .sort((a, b) => Math.abs(a.index - sourceIndex) - Math.abs(b.index - sourceIndex) || a.index - b.index);
+      const target = candidates.find(({ day, index }) => {
+        const existing = Array.isArray(day?.activities) ? day.activities : [];
+        const activityName = (String(activity?.title || "") + " " + String(activity?.location || "")).toLowerCase().trim();
+        if (existing.some((item: any) => (String(item?.title || "") + " " + String(item?.location || "")).toLowerCase().includes(activityName))) return false;
+        return !conflictFor(day, index, activity);
+      });
+      source.activities = (Array.isArray(source.activities) ? source.activities : []).filter((item: any) => item !== activity);
+      if (target) {
+        const targetDate = dateFor(target.day, target.index);
+        const moved = { ...activity, description: [String(activity?.description || "").trim(),
+          "Rescheduled from " + originalDate + " because this attraction is known to be closed that day."].filter(Boolean).join(" ") };
+        const targetActivities = Array.isArray(target.day.activities) ? target.day.activities : (target.day.activities = []);
+        targetActivities.push(moved);
+        warnings.push("Day " + (sourceIndex + 1) + ": " + String(activity?.title || conflict.attraction) + " was moved from " + originalDate + " to " + (targetDate || "another itinerary day") + " because of a known closure.");
+      } else {
+        warnings.push("Day " + (sourceIndex + 1) + ": " + String(activity?.title || conflict.attraction) + " was removed because it falls on a known closure and no open day is available in this itinerary.");
+      }
+    }
+  }
+  itinerary.qualityWarnings = [...new Set(warnings)];
+  return itinerary;
+}
