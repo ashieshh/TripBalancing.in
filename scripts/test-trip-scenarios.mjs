@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { findKnownAttractionClosureConflicts } from '../src/utils/attractionCalendar.ts';
+import { classifyMealRole } from '../src/utils/mealClassification.ts';
 
 process.env.NODE_ENV = 'test';
 const [{ itineraryQualityTestHooks: quality }, { reconcileItineraryBudget }] = await Promise.all([
@@ -549,6 +550,42 @@ assert.ok(pdf.includes("Save trip and create a secure share link"),"PDF companio
    const mealActivities = romeMeals.days[0].activities.filter(activity => /abbacchio|trippa/i.test(String(activity.title) + ' ' + String(activity.description)));
    assert.equal(mealActivities.length, 1, 'two closely spaced substantial dinner experiences must not both remain');
    assert.match(mealActivities[0].title, /Abbacchio Scottadito/i, 'retain the first scheduled substantial dinner');
+ }
+
+
+ // Worldwide venue-closure metadata is destination-neutral and only acts on
+ // explicit supplied data; unknown hours are never guessed to be closed.
+ for (const destination of ['Paris, France', 'Tokyo, Japan', 'New York, USA']) {
+   const trip = {
+     destination, startDate: '2027-03-01',
+     days: [
+       { dayNumber: 1, activities: [{ time: '10:00 AM', title: 'City History Museum', venueAvailability: { closedDates: ['2027-03-01'] } }] },
+       { dayNumber: 2, activities: [] },
+       { dayNumber: 3, activities: [] }
+     ]
+   };
+   assert.equal(findKnownAttractionClosureConflicts(trip).length, 1, destination + ' explicit closure metadata should be detected');
+   quality.repairKnownAttractionClosureConflicts(trip);
+   const scheduled = trip.days.flatMap(day => day.activities);
+   assert.equal(scheduled.length, 1, destination + ' closure repair should preserve the visit');
+   assert.match(scheduled[0].description, /Rescheduled from 2027-03-01/, destination + ' closure repair should explain the move');
+   assert.equal(findKnownAttractionClosureConflicts(trip).length, 0, destination + ' repaired schedule should no longer conflict');
+ }
+ const unknownHoursTrip = { destination: 'Kyoto, Japan', startDate: '2027-03-01', days: [
+   { dayNumber: 1, activities: [{ title: 'Unverified Temple', time: '10:00 AM' }] }
+ ] };
+ assert.equal(findKnownAttractionClosureConflicts(unknownHoursTrip).length, 0, 'missing global opening-hours data must remain unknown, not falsely closed');
+
+ // One cuisine-neutral classifier is shared by all itinerary repair paths.
+ const globalMealCases = [
+   ['Paris, France', { time: '06:00 PM', title: 'Chef seasonal tasting menu', description: 'A complete multi-course meal.' }, 'dinner'],
+   ['Tokyo, Japan', { time: '07:00 PM', title: 'Traditional supper', description: 'A substantial regional main course.' }, 'dinner'],
+   ['New York, USA', { time: '12:30 PM', title: 'Vegetarian set menu', description: 'A complete lunch meal.' }, 'lunch'],
+   ['Bangkok, Thailand', { time: '05:30 PM', title: 'Street-food tasting walk', description: 'Several small samples across market stalls.', duration: '75 min' }, ''],
+   ['Mumbai, India', { time: '07:00 PM', title: 'Dessert tasting flight', description: 'Small sweets and tea samples.' }, '']
+ ];
+ for (const [destination, activity, expected] of globalMealCases) {
+   assert.equal(classifyMealRole(activity), expected, destination + ' meal classification should be cuisine-neutral');
  }
 
 console.log(`Destination scenario regression passed: ${scenarios} behavioral scenarios across ${destinations.length} representative destinations.`);
