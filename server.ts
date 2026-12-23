@@ -5802,6 +5802,19 @@ async function getMarketFlightEstimate(origin: string, destination: string, depa
 }
 
 async function attachMarketFlightEstimate(itinerary: any, origin: string, destination: string, startDate: string, endDate: string, travelers: number): Promise<any> {
+  const userQuoteInr = Number(itinerary.quotedFlightTotalInr);
+  if (Number.isFinite(userQuoteInr) && userQuoteInr > 0) {
+    itinerary.flightEstimateInr = userQuoteInr;
+    itinerary.flightEstimatePerTravelerInr = userQuoteInr / Math.max(1, Number(travelers) || 1);
+    itinerary.flightEstimateSource = 'user-provided-quote';
+    itinerary.flightEstimateRoute = `${origin || "Origin"} → ${destination}`;
+    delete itinerary.flightEstimateMethod;
+    delete itinerary.flightEstimateAirline;
+    delete itinerary.flightEstimateObservedAt;
+    delete itinerary.flightEstimateSourceDates;
+    delete itinerary.flightEstimateDateDistanceDays;
+    return itinerary;
+  }
   const estimate = await getMarketFlightEstimate(origin, destination, startDate, endDate, travelers);
   if (!estimate) {
     delete itinerary.flightEstimateInr;
