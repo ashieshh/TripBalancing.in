@@ -26,6 +26,7 @@ import { reconcileItineraryBudget, setLiveUsdRates, getLiveCrossRate, detectCurr
 import { getAgodaStatus, searchAgodaHotels, warmAgodaCityIndex } from "./src/services/agodaService";
 import { repairKnownAttractionClosureConflicts } from "./src/utils/attractionCalendar";
 import { classifyMealRole } from "./src/utils/mealClassification";
+import { enrichItineraryWithGeoapifyHours } from "./src/services/geoapifyOpeningHoursService";
 
 dotenv.config();
 
@@ -6788,6 +6789,9 @@ Return the response in strict JSON format.`;
     repairFinalStyleIntegrity(reconciledItinerary);
     // Route enrichment must be the last structural transformation so an unknown
     // departure gateway cannot inherit stale city-centre coordinates.
+    // Enrich specifically named attractions from Geoapify before closure repair.
+    // Missing key, ambiguous matches, unavailable hours and quota errors remain unknown.
+    await enrichItineraryWithGeoapifyHours(reconciledItinerary);
     // Repair known closures before route enrichment so moved visits get fresh route data.
     repairKnownAttractionClosureConflicts(reconciledItinerary);
     repairBlockingFinalQuality(reconciledItinerary);
@@ -7493,6 +7497,8 @@ Return the response in strict JSON format.`;
     repairFinalStyleIntegrity(reconciledFallback);
     repairBlockingFinalQuality(reconciledFallback);
     repairFinalStyleIntegrity(reconciledFallback);
+    // Use the same bounded provider enrichment on curated fallback itineraries.
+    await enrichItineraryWithGeoapifyHours(reconciledFallback);
     // Apply the same closure-aware repair to curated fallback trips before routing.
     repairKnownAttractionClosureConflicts(reconciledFallback);
     repairBlockingFinalQuality(reconciledFallback);
