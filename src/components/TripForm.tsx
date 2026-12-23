@@ -650,7 +650,7 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
       <section className="grid gap-4 md:grid-cols-3">
         <FieldLabel label="Children's ages (optional)">
           <input type="text" value={childrenAgesInput} onChange={(event) => setChildrenAgesInput(event.target.value)} placeholder="e.g. 4, 9" className="input-field" />
-          <p className="text-[11px] text-slate-500">Children are included in the traveler count. Ages guide itinerary planning; Agoda receives the child count. No unverified discounts are assumed.</p>
+          <p className="text-[11px] text-slate-500">Children are included in the traveler count. Ages guide itinerary planning and Agoda occupancy pricing. No unverified discounts are assumed.</p>
         </FieldLabel>
         <FieldLabel label="Rooms required (optional)">
           <input type="number" min="1" max={travelers} value={roomCountInput} onChange={(event) => setRoomCountInput(event.target.value)} placeholder={String(Math.ceil(travelers / 2)) + " standard estimate"} className="input-field" />
