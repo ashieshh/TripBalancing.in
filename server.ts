@@ -4454,7 +4454,10 @@ function applyTravelerTypePersonalization(itinerary:any, selectedType?:string) {
     Students:'Student discounts are not deducted unless eligibility and the actual discounted ticket price are verified.',
     'Group Trip':'Group pricing is not assumed. The estimate uses party size and standard room-sharing assumptions; group quotes may differ.',
   };
-  itinerary.travelerBudgetAssumption=budgetAssumptions[type]||'The traveler category personalizes itinerary recommendations. The budget changes only when party size, dates, travel style, room occupancy or verified service prices change.';
+  const budgetBasis=budgetAssumptions[type]||'The traveler category personalizes itinerary recommendations. No automatic traveler-type premium or discount is applied.';
+  const roomBasis=Number(itinerary.roomCount)>0?'Accommodation calculation uses '+Number(itinerary.roomCount)+' requested room(s).':'Accommodation uses the standard two-travelers-per-room estimate unless a room count is entered.';
+  const airfareBasis=Number(itinerary.quotedFlightTotalInr)>0?'Airfare calculation uses the user-entered round-trip quote for the whole party.':'Airfare uses a recent market estimate when available, otherwise a route-based planning estimate.';
+  itinerary.travelerBudgetAssumption=[budgetBasis,roomBasis,airfareBasis].join(' ');
   const tips=Array.isArray(itinerary.travelTips)?itinerary.travelTips:[];
   if(!tips.some((tip:any)=>String(tip).includes(note)))itinerary.travelTips=[note,...tips];
   const firstDay=itinerary.days[0];
@@ -6410,6 +6413,9 @@ ${origin ? `- Traveling From (Origin City): ${origin}` : ""}
 - Duration: From ${startDate} to ${endDate} (${diffDays} days)
 - Canonical Economic Budget: ${canonicalBudgetForAi}
 - Travelers: ${travelers} people
+- Children’s ages: ${normalizedChildrenAges.length ? normalizedChildrenAges.join(", ") : "Not specified"}
+- Requested rooms: ${normalizedRoomCount || "Use standard occupancy estimate"}
+- User-provided round-trip airfare quote (whole party, INR): ${normalizedQuotedFlightTotalInr || "Not supplied; use market fare if available or route estimate"}
 - Traveler Type: ${travelerType || "Not specified"}
 - Traveler-Type Planning Rules: ${selectedTravelerGuidance}
 - Travel Style: ${travelStyle}
