@@ -10,6 +10,7 @@ const types=read('src/types.ts');
 const itineraryView=read('src/components/ItineraryView.tsx');
 const pdf=read('src/utils/pdfGenerator.ts');
 const budgetCalculator=read('src/utils/budgetCalculator.ts');
+const agodaService=read('src/services/agodaService.ts');
 
 const travelerTypes=['Couple','Honeymoon','Family','Friends','Solo','Business','Senior Citizens','Students','Women-only Trip','Group Trip'];
 const travelStyles=['Budget','Smart Luxury','Luxury','Adventure','Backpacker','Food Explorer','Wellness & Spa','Culture & History','Beach Escape','Nature & Wildlife','Shopping','Nightlife'];
@@ -48,6 +49,9 @@ assert.match(server,/user-provided-quote/);
 assert.match(pdf,/user-entered round-trip quote for the whole party/);
 assert.match(types,/user-provided-quote/);
 assert.match(server,/children: Array\.isArray\(itinerary\.childrenAges\)/);
+assert.match(server,/childrenAges: Array\.isArray\(itinerary\.childrenAges\)/);
+assert.match(agodaService,/occupancy: \{ numberOfAdult: adults, numberOfChildren: children, .*childrenAges/);
+assert.match(agodaService,/childAges\.join\(","\)/);
 assert.match(server,/normalizedChildrenAges\.join\(","\)/);
 
 
