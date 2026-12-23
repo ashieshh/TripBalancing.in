@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { findKnownAttractionClosureConflicts } from '../src/utils/attractionCalendar.ts';
 
 process.env.NODE_ENV = 'test';
 const [{ itineraryQualityTestHooks: quality }, { reconcileItineraryBudget }] = await Promise.all([
@@ -512,6 +513,40 @@ assert.ok(itineraryView.includes("createOrGetPublicShareLink"),"saved trips must
 assert.ok(itineraryView.includes("?share=${encodeURIComponent(result.token)}"),"public share URLs must contain only the server-issued token");
 assert.doesNotMatch(itineraryView,/shareData=|btoa\(unescape/,"public share URLs must never embed itinerary JSON");
 assert.ok(pdf.includes("Save trip and create a secure share link"),"PDF companion QR must not expose an unsaved itinerary payload");
+
+
+ // Rome New Year closure repair moves Vatican/Pantheon visits to the nearest
+ // available day and leaves no known closure conflict in the final schedule.
+ {
+   const romeClosureTrip = {
+     destination: 'Rome, Lazio, Italy', startDate: '2026-12-31',
+     days: [
+       { dayNumber: 1, activities: [{ time: '10:00 AM', title: 'Vatican Museums and Sistine Chapel', description: 'Museum visit.' }] },
+       { dayNumber: 2, activities: [{ time: '11:00 AM', title: 'Pantheon', description: 'Historic monument visit.' }] },
+       { dayNumber: 3, activities: [{ time: '10:00 AM', title: 'Colosseum', description: 'Archaeological visit.' }] }
+     ]
+   };
+   quality.repairKnownAttractionClosureConflicts(romeClosureTrip);
+   const moved = romeClosureTrip.days.flatMap(day => day.activities);
+   assert.ok(moved.some(activity => /Vatican Museums/i.test(activity.title) && /Rescheduled from 2027-01-01/.test(activity.description)), 'Vatican visit should move off New Year’s Day');
+   assert.ok(moved.some(activity => /Pantheon/i.test(activity.title) && /Rescheduled from 2027-01-01/.test(activity.description)), 'Pantheon visit should move off New Year’s Day');
+   assert.equal(findKnownAttractionClosureConflicts(romeClosureTrip).length, 0, 'repaired Rome itinerary must have no known closure conflicts');
+ }
+ // A substantial main course counts as dinner even when its title does not say
+ // dinner, preventing the 6 PM Abbacchio + 7:45 PM Trippa collision.
+ {
+   const romeMeals = {
+     destination: 'Rome, Lazio, Italy', travelStyle: 'Luxury', localFood: [], placesToVisit: [],
+     days: [{ theme: 'Roman Dining', activities: [
+       { time: '06:00 PM', title: 'Signature Culinary Experience: Abbacchio Scottadito', description: 'A complete Roman lamb main course.', location: 'Roman restaurant', visitDuration: '1h 15m' },
+       { time: '07:45 PM', title: 'Regional Dinner: Trippa alla Romana', description: 'A complete Roman tripe main course.', location: 'Traditional Roman trattoria', visitDuration: '1h 15m' }
+     ] }]
+   };
+   quality.repairFinalStyleIntegrity(romeMeals);
+   const mealActivities = romeMeals.days[0].activities.filter(activity => /abbacchio|trippa/i.test(String(activity.title) + ' ' + String(activity.description)));
+   assert.equal(mealActivities.length, 1, 'two closely spaced substantial dinner experiences must not both remain');
+   assert.match(mealActivities[0].title, /Abbacchio Scottadito/i, 'retain the first scheduled substantial dinner');
+ }
 
 console.log(`Destination scenario regression passed: ${scenarios} behavioral scenarios across ${destinations.length} representative destinations.`);
 
