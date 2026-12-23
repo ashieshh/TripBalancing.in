@@ -43,6 +43,10 @@ assert.match(budgetCalculator,/requestedRooms >= 1 && requestedRooms <= traveler
 assert.match(server,/normalizedChildrenAges/);
 assert.match(server,/normalizedRoomCount/);
 assert.match(server,/normalizedQuotedFlightTotalInr/);
+assert.match(server,/Children’s ages/);
+assert.match(server,/user-provided-quote/);
+assert.match(pdf,/user-entered round-trip quote for the whole party/);
+assert.match(types,/user-provided-quote/);
 assert.match(server,/children: Array\.isArray\(itinerary\.childrenAges\)/);
 assert.match(server,/normalizedChildrenAges\.join\(","\)/);
 
