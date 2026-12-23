@@ -8356,6 +8356,7 @@ export const itineraryQualityTestHooks = {
   recoverDestinationDetailsFromOpenData,
   recoverDestinationSpecificDetails,
   alignLodgingLogisticsToBudgetHotel,
+  repairKnownAttractionClosureConflicts,
 };
 
 if (process.env.NODE_ENV !== "test") {
