@@ -18,6 +18,7 @@ const ROME_RULES: ClosureRule[] = [
   { names: /pantheon/i, month: 12, day: 25, reason: "Closed on Christmas Day" },
 ];
 
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const asUtcDate = (value: unknown): Date | null => {
   const raw = String(value ?? "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
@@ -25,34 +26,75 @@ const asUtcDate = (value: unknown): Date | null => {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === raw ? date : null;
 };
 
-/** Known fixed/weekly closure rules for selected Rome attractions. These are
- * deterministic safeguards, not a live opening-hours feed. Unknown venues and
- * exceptional closures must still be checked with the attraction before travel.
+function explicitVenueClosure(activity: any, date: Date): string | undefined {
+  const sources = [activity, activity?.venueAvailability, activity?.openingHoursData]
+    .filter((value) => value && typeof value === "object");
+  const dateText = date.toISOString().slice(0, 10);
+  const weekday = date.getUTCDay();
+  for (const source of sources) {
+    const closures = Array.isArray(source.closures) ? source.closures : [];
+    const dated = closures.find((item: any) => String(item?.date || item) === dateText);
+    if (dated) return String(dated?.reason || "Venue is marked closed on this date by supplied venue data.");
+    const closedDates = Array.isArray(source.closedDates) ? source.closedDates : Array.isArray(source.closureDates) ? source.closureDates : [];
+    if (closedDates.map((item: any) => String(item?.date || item)).includes(dateText)) {
+      const item = closedDates.find((entry: any) => String(entry?.date || entry) === dateText);
+      return String(item?.reason || "Venue is marked closed on this date by supplied venue data.");
+    }
+    const weekly = Array.isArray(source.weeklyClosedDays) ? source.weeklyClosedDays : [];
+    const closedWeekday = weekly.some((value: any) => {
+      if (typeof value === "number") return value === weekday;
+      const normalized = String(value || "").toLowerCase().slice(0, 3);
+      return normalized === WEEKDAYS[weekday].slice(0, 3);
+    });
+    if (closedWeekday) return "Venue is marked closed on this weekday by supplied venue data.";
+    const hours = source.openingHours;
+    if (hours && typeof hours === "object" && !Array.isArray(hours)) {
+      const value = hours[WEEKDAYS[weekday]] ?? hours[WEEKDAYS[weekday].slice(0, 3)];
+      if (value === false || String(value || "").toLowerCase() === "closed") {
+        return "Venue opening-hours data marks this weekday as closed.";
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Checks destination-independent, explicit venue closure metadata first.
+ * The small Rome ruleset is retained as curated legacy knowledge; it is not
+ * represented as worldwide coverage. Missing venue hours are unknown, never
+ * interpreted as a closure. Providers can populate closures, closedDates,
+ * weeklyClosedDays, or weekday-keyed openingHours on each activity.
  */
 export function findKnownAttractionClosureConflicts(itinerary: any): AttractionClosureConflict[] {
   const destination = String(itinerary?.destination ?? "").toLowerCase();
-  if (!/\brome\b|\broma\b/.test(destination)) return [];
   const conflicts: AttractionClosureConflict[] = [];
   const seen = new Set<string>();
   const tripStart = asUtcDate(itinerary?.startDate);
   for (const [index, day] of (Array.isArray(itinerary?.days) ? itinerary.days : []).entries()) {
-    const inferredDate = tripStart && Number.isFinite(Number(day?.dayNumber))
-      ? new Date(tripStart.getTime() + (Math.max(1, Number(day.dayNumber)) - 1) * 86400000).toISOString().slice(0, 10)
-      : tripStart && !day?.dayNumber
-        ? new Date(tripStart.getTime() + index * 86400000).toISOString().slice(0, 10)
-        : undefined;
+    const inferredDate = tripStart
+      ? new Date(tripStart.getTime() + (Math.max(1, Number(day?.dayNumber) || index + 1) - 1) * 86400000).toISOString().slice(0, 10)
+      : undefined;
     const date = asUtcDate(day?.date || day?.activityDate || inferredDate);
     if (!date) continue;
     const dateText = date.toISOString().slice(0, 10);
     const activities = Array.isArray(day?.activities) ? day.activities : [];
     for (const activity of activities) {
       const name = `${activity?.title ?? ""} ${activity?.location ?? ""} ${activity?.description ?? ""}`;
+      const attraction = String(activity?.title || activity?.location || name).trim();
+      const explicitReason = explicitVenueClosure(activity, date);
+      if (explicitReason) {
+        const key = `${dateText}|${attraction.toLowerCase()}|${explicitReason}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          conflicts.push({ date: dateText, attraction, reason: explicitReason });
+        }
+      }
+      if (!/\brome\b|\broma\b/.test(destination)) continue;
       for (const rule of ROME_RULES) {
         const matchesDate = rule.weekday !== undefined
           ? date.getUTCDay() === rule.weekday
           : date.getUTCMonth() + 1 === rule.month && date.getUTCDate() === rule.day;
         if (!matchesDate || !rule.names.test(name)) continue;
-        const attraction = String(activity?.title || activity?.location || name).trim();
         const key = `${dateText}|${attraction.toLowerCase()}|${rule.reason}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -63,10 +105,7 @@ export function findKnownAttractionClosureConflicts(itinerary: any): AttractionC
   return conflicts;
 }
 
-/** Move known-closure visits to the nearest itinerary day where the same rule
- * does not apply. If no open day exists, remove the impossible visit and warn.
- * This is a deterministic safeguard, not a live opening-hours feed.
- */
+/** Relocate only confirmed closure conflicts; unknown hours are not guessed. */
 export function repairKnownAttractionClosureConflicts(itinerary: any): any {
   if (!itinerary || !Array.isArray(itinerary.days)) return itinerary;
   const days = itinerary.days;
