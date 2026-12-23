@@ -7676,6 +7676,7 @@ async function attachLiveAgodaHotelsToItinerary(itinerary: any): Promise<any> {
       checkOutDate: String(itinerary.endDate),
       adults: Math.max(1, (Number(itinerary.travelers) || 1) - (Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0)),
       children: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0,
+      childrenAges: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges : [],
       currency,
       maxResult: 18,
     });
