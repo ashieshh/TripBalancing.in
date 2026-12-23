@@ -217,7 +217,7 @@ export interface Itinerary {
   /** Recent cached airfare estimate injected by the backend when available. */
   flightEstimateInr?: number;
   flightEstimatePerTravelerInr?: number;
-  flightEstimateSource?: "travelpayouts-aviasales-cache" | "route-model-fallback";
+  flightEstimateSource?: "travelpayouts-aviasales-cache" | "route-model-fallback" | "user-provided-quote";
   flightEstimateRoute?: string;
   flightEstimateAirline?: string;
   flightEstimateObservedAt?: string;
