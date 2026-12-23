@@ -35,7 +35,7 @@ export function classifyMealRole(activity: any): MealRole {
   const mealSignal = /\b(meal|main course|set menu|tasting menu|chef.?s menu|multi[- ]course|culinary experience|restaurant reservation|dining experience|regional cuisine)\b/i.test(combined);
   const substantialSignal = /\b(complete|substantial|full|multi[- ]course|main course|set menu|tasting menu|chef.?s menu)\b/i.test(combined);
   if (!mealSignal && !substantialSignal) return "";
-  if (minutes >= 17 * 60 || (minutes >= 16 * 60 && durationMinutes >= 90)) return "dinner";
+  if (minutes >= 17 * 60 || (minutes >= 16 * 60 && (durationMinutes >= 90 || mealSignal || substantialSignal))) return "dinner";
   if (minutes >= 10 * 60 && minutes <= 15 * 60 && (mealSignal || substantialSignal)) return "lunch";
   return "";
 }
