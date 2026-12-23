@@ -9,6 +9,7 @@ const server=read('server.ts');
 const types=read('src/types.ts');
 const itineraryView=read('src/components/ItineraryView.tsx');
 const pdf=read('src/utils/pdfGenerator.ts');
+const budgetCalculator=read('src/utils/budgetCalculator.ts');
 
 const travelerTypes=['Couple','Honeymoon','Family','Friends','Solo','Business','Senior Citizens','Students','Women-only Trip','Group Trip'];
 const travelStyles=['Budget','Smart Luxury','Luxury','Adventure','Backpacker','Food Explorer','Wellness & Spa','Culture & History','Beach Escape','Nature & Wildlife','Shopping','Nightlife'];
@@ -27,6 +28,24 @@ assert.match(pdf,/travelerBudgetAssumption/);
 assert.match(server,/No gender-based surcharge is applied/);
 assert.match(server,/does not add business-class airfare/);
 assert.match(server,/child discounts and family-room premiums are not guessed/);
+
+// Explicit cost inputs must flow from the form through server reconciliation.
+assert.match(types,/childrenAges\?: number\[\]/);
+assert.match(types,/roomCount\?: number/);
+assert.match(types,/quotedFlightTotalInr\?: number/);
+assert.match(form,/Children's ages \(optional\)/);
+assert.match(form,/Rooms required \(optional\)/);
+assert.match(form,/Quoted round-trip airfare total \(optional\)/);
+assert.match(form,/getLiveCrossRate\(budgetCurrency, "INR"\)/);
+assert.match(budgetCalculator,/quotedFlightTotalInr/);
+assert.match(budgetCalculator,/hasQuotedFlightTotal && !samePlaceTrip/);
+assert.match(budgetCalculator,/requestedRooms >= 1 && requestedRooms <= travelers/);
+assert.match(server,/normalizedChildrenAges/);
+assert.match(server,/normalizedRoomCount/);
+assert.match(server,/normalizedQuotedFlightTotalInr/);
+assert.match(server,/children: Array\.isArray\(itinerary\.childrenAges\)/);
+assert.match(server,/normalizedChildrenAges\.join\(","\)/);
+
 
 for(const travelerType of travelerTypes){
   assert.ok(form.includes(`name: "${travelerType}"`),`${travelerType} is missing from the form`);
