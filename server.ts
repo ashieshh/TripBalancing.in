@@ -4442,7 +4442,7 @@ function applyTravelerTypePersonalization(itinerary:any, selectedType?:string) {
   };
   const note=guidance[type]||'Adjust pacing, lodging, dining and transport to the selected traveler group.';
   const budgetAssumptions:Record<string,string>={
-    Family:'Family label alone does not reveal children’s ages or room occupancy. This estimate uses the stated party size and standard two-person room assumption; child discounts and family-room premiums are not guessed.',
+    Family: normalizedChildrenAges.length ? `Children aged ${normalizedChildrenAges.join(", ")} are included in the party size. No child discounts are applied without a matching provider quote.` : 'Family label alone does not reveal children’s ages. No child discounts or family-room premiums are guessed.',
     Business:'Business travel changes itinerary priorities, not the fare class. This estimate does not add business-class airfare or executive-hotel premiums unless those choices are explicitly priced.',
     'Women-only Trip':'No gender-based surcharge is applied. Safety-conscious itinerary choices do not automatically require paid upgrades; the estimate uses the same destination, dates, party size and travel-style pricing basis.',
     'Senior Citizens':'No age-based fare or accessibility surcharge is assumed without traveler ages and a selected service. The itinerary guidance can still prioritize comfortable pacing.',
@@ -6123,6 +6123,9 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
   let geoCoords: { latitude: number; longitude: number } | null = null;
   let originCoords: { latitude: number; longitude: number } | null = null;
   let diffDays = 3;
+  let normalizedChildrenAges: number[] = [];
+  let normalizedRoomCount: number | undefined;
+  let normalizedQuotedFlightTotalInr: number | undefined;
   const authUser = (req as any).authenticatedUser as { id: string; email: string };
   try {
     // Currency selection must only convert the same economic trip cost.
@@ -6136,15 +6139,15 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
     if (!destination || !startDate || !endDate || !travelers || !travelStyle || (travelStyle !== "Smart Luxury" && !budgetAmount)) {
       return res.status(400).json({ error: "Missing required trip fields." });
     }
-    const normalizedChildrenAges = Array.isArray(childrenAges) ? childrenAges.map(Number) : [];
+    normalizedChildrenAges = Array.isArray(childrenAges) ? childrenAges.map(Number) : [];
     if (normalizedChildrenAges.some((age: number) => !Number.isInteger(age) || age < 0 || age > 17) || normalizedChildrenAges.length >= Number(travelers)) {
       return res.status(400).json({ error: "Child ages must be whole years from 0 to 17, with at least one adult traveler." });
     }
-    const normalizedRoomCount = roomCount == null || roomCount === "" ? undefined : Number(roomCount);
+    normalizedRoomCount = roomCount == null || roomCount === "" ? undefined : Number(roomCount);
     if (normalizedRoomCount !== undefined && (!Number.isInteger(normalizedRoomCount) || normalizedRoomCount < 1 || normalizedRoomCount > Number(travelers))) {
       return res.status(400).json({ error: "Room count must be a whole number between 1 and the party size." });
     }
-    const normalizedQuotedFlightTotalInr = quotedFlightTotalInr == null || quotedFlightTotalInr === "" ? undefined : Number(quotedFlightTotalInr);
+    normalizedQuotedFlightTotalInr = quotedFlightTotalInr == null || quotedFlightTotalInr === "" ? undefined : Number(quotedFlightTotalInr);
     if (normalizedQuotedFlightTotalInr !== undefined && (!Number.isFinite(normalizedQuotedFlightTotalInr) || normalizedQuotedFlightTotalInr <= 0 || normalizedQuotedFlightTotalInr > 1000000000)) {
       return res.status(400).json({ error: "The round-trip airfare quote must be a positive valid total in INR." });
     }
