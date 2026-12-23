@@ -291,7 +291,7 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
           days: Number(travelDays),
           travelers,
           travelerType,
-          childrenAges: childrenAgesInput.trim() ? childrenAgesInput.split(/[;,\s]+/).filter(Boolean).map(Number) : [],
+          childrenAges: recommendationChildrenAges,
           roomCount: roomCountInput.trim() ? Number(roomCountInput) : undefined,
           travelStyle,
           budgetMode,
