@@ -274,7 +274,7 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
     if (!originConfirmed) return setError("Please select your starting city from the location suggestions.");
     if (!travelDays) return setError("Please enter the number of travel days.");
     if (!recommendBudget && (!budgetVal || Number(budgetVal) <= 0)) return setError("Please enter your total budget.");
-    const recommendationChildrenAges = childrenAgesInput.trim() ? childrenAgesInput.split(/[;,\\s]+/).filter(Boolean).map(Number) : [];
+    const recommendationChildrenAges = childrenAgesInput.trim() ? childrenAgesInput.split(/[;,\s]+/).filter(Boolean).map(Number) : [];
     if (recommendationChildrenAges.some(age => !Number.isInteger(age) || age < 0 || age > 17) || recommendationChildrenAges.length >= travelers) return setError("Enter valid child ages from 0 to 17, with at least one adult traveler.");
     const recommendationRoomCount = roomCountInput.trim() ? Number(roomCountInput) : undefined;
     if (recommendationRoomCount !== undefined && (!Number.isInteger(recommendationRoomCount) || recommendationRoomCount < 1 || recommendationRoomCount > travelers)) return setError("Rooms required must be a whole number between 1 and the number of travelers.");
