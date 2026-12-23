@@ -7341,7 +7341,7 @@ Return the response in strict JSON format.`;
       });
     }
 
-    const fallbackItinerary = {
+    const fallbackItinerary: any = {
       destination: destination,
       origin: origin || "",
       startDate: startDate,
