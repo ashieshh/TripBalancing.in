@@ -6367,6 +6367,9 @@ Target Details:
 ${origin ? `- Traveling From (Origin City): ${origin}` : ""}
 - Canonical Economic Budget: ${canonicalBudgetForAi}
 - Travelers: ${travelers} people
+- Children’s ages: ${normalizedChildrenAges.length ? normalizedChildrenAges.join(", ") : "Not specified"}
+- Requested rooms: ${normalizedRoomCount || "Use standard occupancy estimate"}
+- User-provided round-trip airfare quote (whole party, INR): ${normalizedQuotedFlightTotalInr || "Not supplied; use market fare if available or route estimate"}
 - Traveler Type: ${travelerType || "Not specified"}
 - Traveler-Type Planning Rules: ${selectedTravelerGuidance}
 - Travel Style: ${travelStyle}
