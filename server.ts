@@ -4442,7 +4442,7 @@ function applyTravelerTypePersonalization(itinerary:any, selectedType?:string) {
   };
   const note=guidance[type]||'Adjust pacing, lodging, dining and transport to the selected traveler group.';
   const budgetAssumptions:Record<string,string>={
-    Family: normalizedChildrenAges.length ? `Children aged ${normalizedChildrenAges.join(", ")} are included in the party size. No child discounts are applied without a matching provider quote.` : 'Family label alone does not reveal children’s ages. No child discounts or family-room premiums are guessed.',
+    Family: Array.isArray(itinerary.childrenAges) && itinerary.childrenAges.length ? `Children aged ${itinerary.childrenAges.join(", ")} are included in the party size. No child discounts are applied without a matching provider quote.` : 'Family label alone does not reveal children’s ages. No child discounts or family-room premiums are guessed.',
     Business:'Business travel changes itinerary priorities, not the fare class. This estimate does not add business-class airfare or executive-hotel premiums unless those choices are explicitly priced.',
     'Women-only Trip':'No gender-based surcharge is applied. Safety-conscious itinerary choices do not automatically require paid upgrades; the estimate uses the same destination, dates, party size and travel-style pricing basis.',
     'Senior Citizens':'No age-based fare or accessibility surcharge is assumed without traveler ages and a selected service. The itinerary guidance can still prioritize comfortable pacing.',
