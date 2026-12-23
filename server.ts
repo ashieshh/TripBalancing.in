@@ -6131,10 +6131,22 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
     // populates RATES_CACHE. Reuse that cache here so a slow FX provider can never
     // cause the main trip endpoint to time out or return a host-level HTML 502/504.
     if (RATES_CACHE.data?.rates) setLiveUsdRates(RATES_CACHE.data.rates);
-    const { destination, origin, startDate, endDate, tripDays, budgetAmount, travelers, travelerType, travelStyle, budgetMode, tripPurpose, preferredWeather, interests, visitedDestinations, revisitPreference, planningMode, isAiBudgetPlanner } = req.body;
+    const { destination, origin, startDate, endDate, tripDays, budgetAmount, travelers, travelerType, childrenAges, roomCount, quotedFlightTotalInr, travelStyle, budgetMode, tripPurpose, preferredWeather, interests, visitedDestinations, revisitPreference, planningMode, isAiBudgetPlanner } = req.body;
 
     if (!destination || !startDate || !endDate || !travelers || !travelStyle || (travelStyle !== "Smart Luxury" && !budgetAmount)) {
       return res.status(400).json({ error: "Missing required trip fields." });
+    }
+    const normalizedChildrenAges = Array.isArray(childrenAges) ? childrenAges.map(Number) : [];
+    if (normalizedChildrenAges.some((age: number) => !Number.isInteger(age) || age < 0 || age > 17) || normalizedChildrenAges.length >= Number(travelers)) {
+      return res.status(400).json({ error: "Child ages must be whole years from 0 to 17, with at least one adult traveler." });
+    }
+    const normalizedRoomCount = roomCount == null || roomCount === "" ? undefined : Number(roomCount);
+    if (normalizedRoomCount !== undefined && (!Number.isInteger(normalizedRoomCount) || normalizedRoomCount < 1 || normalizedRoomCount > Number(travelers))) {
+      return res.status(400).json({ error: "Room count must be a whole number between 1 and the party size." });
+    }
+    const normalizedQuotedFlightTotalInr = quotedFlightTotalInr == null || quotedFlightTotalInr === "" ? undefined : Number(quotedFlightTotalInr);
+    if (normalizedQuotedFlightTotalInr !== undefined && (!Number.isFinite(normalizedQuotedFlightTotalInr) || normalizedQuotedFlightTotalInr <= 0 || normalizedQuotedFlightTotalInr > 1000000000)) {
+      return res.status(400).json({ error: "The round-trip airfare quote must be a positive valid total in INR." });
     }
 
     if (!supabaseAdmin) {
@@ -6206,6 +6218,9 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
       startDate, endDate, `${diffDays}d`,
       isAiBudgetPlanner ? "ai-recommended" : `fixed-inr-${canonicalBudgetInr}`,
       String(travelers),
+      normalizedChildrenAges.join(","),
+      String(normalizedRoomCount || "default-rooms"),
+      String(normalizedQuotedFlightTotalInr || "market-flight-estimate"),
       String(travelerType || "").toLowerCase().trim(),
       String(travelStyle || "").toLowerCase().trim(),
       String(budgetMode || "").toLowerCase().trim(),
@@ -6242,6 +6257,9 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
       cachedItinerary.travelStyle = travelStyle;
       cachedItinerary.travelerType = travelerType;
       cachedItinerary.travelers = Number(travelers) || 1;
+      cachedItinerary.childrenAges = normalizedChildrenAges;
+      cachedItinerary.roomCount = normalizedRoomCount;
+      cachedItinerary.quotedFlightTotalInr = normalizedQuotedFlightTotalInr;
       applyTravelerTypePersonalization(cachedItinerary, travelerType);
       await attachLiveAgodaHotelsToItinerary(cachedItinerary);
       // Agoda is attached after structural finalization; reconcile once more so the
@@ -6745,6 +6763,9 @@ Return the response in strict JSON format.`;
     parsedItinerary.travelStyle = travelStyle;
     parsedItinerary.travelerType = travelerType;
     parsedItinerary.travelers = Number(travelers) || 1;
+    parsedItinerary.childrenAges = normalizedChildrenAges;
+    parsedItinerary.roomCount = normalizedRoomCount;
+    parsedItinerary.quotedFlightTotalInr = normalizedQuotedFlightTotalInr;
     // The user's submitted budget/currency is the single source of truth.
     // Gemini is not allowed to replace it with destination-local currency.
     parsedItinerary.budgetAmount = effectiveBudgetAmount;
@@ -7478,10 +7499,18 @@ Return the response in strict JSON format.`;
       startDate, endDate, `${diffDays}d`,
       isAiBudgetPlanner ? "ai-recommended" : `fixed-inr-${fallbackCanonicalBudgetInr}`,
       String(travelers),
+      normalizedChildrenAges.join(","),
+      String(normalizedRoomCount || "default-rooms"),
+      String(normalizedQuotedFlightTotalInr || "market-flight-estimate"),
       String(travelStyle || "").toLowerCase().trim(),
     ].join("|");
     const fallbackCacheKey = crypto.createHash("sha256").update(fallbackIdentity).digest("hex");
     fallbackItinerary.budgetAmount = budgetAmount;
+    fallbackItinerary.travelers = Number(travelers) || 1;
+    fallbackItinerary.travelerType = travelerType;
+    fallbackItinerary.childrenAges = normalizedChildrenAges;
+    fallbackItinerary.roomCount = normalizedRoomCount;
+    fallbackItinerary.quotedFlightTotalInr = normalizedQuotedFlightTotalInr;
     const pricedFallback = await attachMarketFlightEstimate({ ...fallbackItinerary, plannedBudget: budgetAmount }, origin || "", destination, startDate, endDate, travelers);
     const reconciledFallback = finalizeItineraryForUser(pricedFallback, diffDays);
     await attachLiveAgodaHotelsToItinerary(reconciledFallback);
@@ -7615,8 +7644,8 @@ async function attachLiveAgodaHotelsToItinerary(itinerary: any): Promise<any> {
       destination: String(itinerary.destination),
       checkInDate: String(itinerary.startDate),
       checkOutDate: String(itinerary.endDate),
-      adults: Math.max(1, Number(itinerary.travelers) || 1),
-      children: 0,
+      adults: Math.max(1, (Number(itinerary.travelers) || 1) - (Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0)),
+      children: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0,
       currency,
       maxResult: 18,
     });
