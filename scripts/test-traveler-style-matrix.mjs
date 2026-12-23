@@ -16,32 +16,38 @@ const guidance = {
   'Group Trip': 'Confirm meeting points, group-capacity transport, advance reservations and room allocation.'
 };
 
-const cases = [
-  ['Couple', 'Budget'],
-  ['Couple', 'Nightlife'],
-  ['Honeymoon', 'Budget'],
-  ['Honeymoon', 'Luxury'],
-  ['Family', 'Adventure'],
-  ['Family', 'Beach Escape'],
-  ['Friends', 'Backpacker'],
-  ['Friends', 'Luxury'],
-  ['Solo', 'Luxury'],
-  ['Solo', 'Nightlife'],
-  ['Business', 'Backpacker'],
-  ['Business', 'Smart Luxury'],
-  ['Senior Citizens', 'Adventure'],
-  ['Senior Citizens', 'Culture & History'],
-  ['Students', 'Luxury'],
-  ['Students', 'Backpacker'],
-  ['Women-only Trip', 'Nightlife'],
-  ['Women-only Trip', 'Adventure'],
-  ['Group Trip', 'Food Explorer'],
-  ['Group Trip', 'Smart Luxury'],
-  ['Family', 'Wellness & Spa'],
-  ['Couple', 'Food Explorer'],
-  ['Solo', 'Nature & Wildlife'],
-  ['Senior Citizens', 'Shopping']
+const travelerTypes = [
+  'Couple',
+  'Honeymoon',
+  'Family',
+  'Friends',
+  'Solo',
+  'Business',
+  'Senior Citizens',
+  'Students',
+  'Women-only Trip',
+  'Group Trip'
 ];
+
+const travelStyles = [
+  'Budget',
+  'Smart Luxury',
+  'Luxury',
+  'Adventure',
+  'Backpacker',
+  'Food Explorer',
+  'Wellness & Spa',
+  'Culture & History',
+  'Beach Escape',
+  'Nature & Wildlife',
+  'Shopping',
+  'Nightlife'
+];
+
+// Full Cartesian product: every traveller type is tested with every style.
+const cases = travelerTypes.flatMap((travelerType) =>
+  travelStyles.map((travelStyle) => [travelerType, travelStyle])
+);
 
 function fixture(travelerType, travelStyle) {
   return {
@@ -49,7 +55,7 @@ function fixture(travelerType, travelStyle) {
     origin: 'Mumbai, Maharashtra, India',
     travelerType,
     travelStyle,
-    travelers: travelerType === 'Family' ? 4 : travelerType === 'Group Trip' ? 6 : 2,
+    travelers: travelerType === 'Solo' ? 1 : travelerType === 'Family' ? 4 : travelerType === 'Group Trip' ? 6 : 2,
     placesToVisit: [
       { name: 'Colosseum', description: 'Ancient Roman amphitheatre.', bestTimeToVisit: 'Morning' },
       { name: 'Roman Forum', description: 'Archaeological site in central Rome.', bestTimeToVisit: 'Morning' },
@@ -99,11 +105,12 @@ for (const [travelerType, travelStyle] of cases) {
   results.push({ travelerType, travelStyle, generationWarnings: before.length, finalWarnings: finalErrors.length });
 }
 
-assert.equal(cases.length, 24);
+assert.equal(cases.length, 120, 'the full traveller/style matrix must contain 120 combinations');
 assert.equal(new Set(cases.map(([traveler]) => traveler)).size, 10, 'matrix must cover all 10 traveller types');
 assert.equal(new Set(cases.map(([, style]) => style)).size, 12, 'matrix must cover all 12 travel styles');
+assert.equal(new Set(cases.map(([traveler, style]) => `${traveler}::${style}`)).size, 120, 'every traveller/style pair must be unique');
 
-console.log(`PASS: ${results.length} traveller-type × travel-style behavioural fixture cases.`);
+console.log(`PASS: ${results.length}/120 traveller-type × travel-style behavioural fixture cases.`);
 for (const result of results) {
   console.log(`- ${result.travelerType} + ${result.travelStyle}: selections and personalization preserved; generation warnings=${result.generationWarnings}; final warnings=${result.finalWarnings}`);
 }
