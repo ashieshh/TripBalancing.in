@@ -2566,6 +2566,8 @@ app.post("/api/recommend-destinations", verifyUserAuth, async (req, res) => {
       days,
       travelers,
       travelerType,
+      childrenAges = [],
+      roomCount,
       travelStyle,
       budgetMode,
       budgetAmount,
