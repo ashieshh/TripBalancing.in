@@ -519,11 +519,14 @@ assert.ok(pdf.includes("Save trip and create a secure share link"),"PDF companio
  // available day and leaves no known closure conflict in the final schedule.
  {
    const romeClosureTrip = {
-     destination: 'Rome, Lazio, Italy', startDate: '2026-12-31',
+     destination: 'Rome, Lazio, Italy', startDate: '2027-01-01',
      days: [
-       { dayNumber: 1, activities: [{ time: '10:00 AM', title: 'Vatican Museums and Sistine Chapel', description: 'Museum visit.' }] },
-       { dayNumber: 2, activities: [{ time: '11:00 AM', title: 'Pantheon', description: 'Historic monument visit.' }] },
-       { dayNumber: 3, activities: [{ time: '10:00 AM', title: 'Colosseum', description: 'Archaeological visit.' }] }
+       { dayNumber: 1, activities: [
+         { time: '10:00 AM', title: 'Vatican Museums and Sistine Chapel', description: 'Museum visit.' },
+         { time: '02:00 PM', title: 'Pantheon', description: 'Historic monument visit.' }
+       ] },
+       { dayNumber: 2, activities: [{ time: '10:00 AM', title: 'Colosseum', description: 'Archaeological visit.' }] },
+       { dayNumber: 3, activities: [{ time: '10:00 AM', title: 'Trastevere', description: 'Neighborhood walk.' }] }
      ]
    };
    quality.repairKnownAttractionClosureConflicts(romeClosureTrip);
