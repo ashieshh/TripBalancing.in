@@ -186,6 +186,8 @@ export interface Itinerary {
   budgetAmount: string;
   travelers: number;
   travelerType?: TravelerType;
+  /** Explains which traveler-profile assumptions were and were not priced. */
+  travelerBudgetAssumption?: string;
   travelStyle: string;
   days: DayItinerary[];
   estimatedBudgetBreakdown: BudgetBreakdown;

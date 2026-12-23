@@ -2725,6 +2725,7 @@ export const exportPremiumTravelPDF = async (
     const budgetIntro = (itinerary as any).isAiBudgetPlanner
       ? `This financial blueprint separates the AI recommended safe budget (${plannedBudgetText}) from the realistic estimated trip cost (${estimatedCostText}). The difference is a recommended safety buffer for normal price variation, not unused or leftover money. Category values below reconcile to the realistic estimate. Prices remain estimates and may vary with dates, availability, exchange rates, and booking time.`
       : `This financial blueprint separates your planned budget (${plannedBudgetText}) from the realistic estimated trip cost (${estimatedCostText}). The category values below are reconciled to the calculated estimate, not forced into the planned amount. Estimated shortfall: ${shortfallText}. Prices remain estimates and may vary with dates, availability, exchange rates, and booking time.`;
+    const travelerBudgetAssumption = String((itinerary as any).travelerBudgetAssumption || 'Traveler category personalizes itinerary recommendations; no automatic price premium or discount is applied without verified cost inputs.');
     const partySize = Math.max(1, Number(itinerary.travelers) || 1);
     const partyTotal = parseVal((itinerary as any).realisticEstimatedCost || b.total);
     const perTravelerAverage = partyTotal > 0 ? partyTotal / partySize : 0;
@@ -2734,7 +2735,7 @@ export const exportPremiumTravelPDF = async (
     const visaInsuranceDisclosure = parseVal((b as any).visaAndInsurance) > 0
       ? "Visa and travel insurance are combined in this estimate; eligibility, visa fees and insurance premiums must be checked separately for each traveler."
       : "";
-    const financialDisclosure = [partyCostDisclosure, visaInsuranceDisclosure].filter(Boolean).join(" ");
+    const financialDisclosure = [partyCostDisclosure, visaInsuranceDisclosure, travelerBudgetAssumption].filter(Boolean).join(" ");
     doc.text(doc.splitTextToSize(budgetIntro, 180), marginX, y);
     y += 24;
     doc.setFont("helvetica", "bold");

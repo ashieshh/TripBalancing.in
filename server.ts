@@ -4441,6 +4441,15 @@ function applyTravelerTypePersonalization(itinerary:any, selectedType?:string) {
     'Group Trip':'Confirm meeting points, group-capacity transport, advance reservations and room allocation.'
   };
   const note=guidance[type]||'Adjust pacing, lodging, dining and transport to the selected traveler group.';
+  const budgetAssumptions:Record<string,string>={
+    Family:'Family label alone does not reveal children’s ages or room occupancy. This estimate uses the stated party size and standard two-person room assumption; child discounts and family-room premiums are not guessed.',
+    Business:'Business travel changes itinerary priorities, not the fare class. This estimate does not add business-class airfare or executive-hotel premiums unless those choices are explicitly priced.',
+    'Women-only Trip':'No gender-based surcharge is applied. Safety-conscious itinerary choices do not automatically require paid upgrades; the estimate uses the same destination, dates, party size and travel-style pricing basis.',
+    'Senior Citizens':'No age-based fare or accessibility surcharge is assumed without traveler ages and a selected service. The itinerary guidance can still prioritize comfortable pacing.',
+    Students:'Student discounts are not deducted unless eligibility and the actual discounted ticket price are verified.',
+    'Group Trip':'Group pricing is not assumed. The estimate uses party size and standard room-sharing assumptions; group quotes may differ.',
+  };
+  itinerary.travelerBudgetAssumption=budgetAssumptions[type]||'The traveler category personalizes itinerary recommendations. The budget changes only when party size, dates, travel style, room occupancy or verified service prices change.';
   const tips=Array.isArray(itinerary.travelTips)?itinerary.travelTips:[];
   if(!tips.some((tip:any)=>String(tip).includes(note)))itinerary.travelTips=[note,...tips];
   const firstDay=itinerary.days[0];

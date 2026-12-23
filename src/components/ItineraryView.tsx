@@ -2375,6 +2375,7 @@ export default function ItineraryView({
                 <Star className="w-5 h-5 text-teal-500" />
                 <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">Planned Budget ({itinerary.budgetAmount})</h3>
               </div>
+              {itinerary.travelerBudgetAssumption && <p className="mt-2 max-w-4xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">{itinerary.travelerBudgetAssumption}</p>}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-4">
                 {[
