@@ -22,7 +22,7 @@ assert.match(types,/export type TravelerType/);
 assert.match(types,/travelerType\?: TravelerType/);
 assert.match(server,/travelerBudgetAssumption=budgetAssumptions\[type\]/);
 assert.match(form,/Traveller type personalizes the itinerary; it does not add an automatic price premium/);
-assert.match(view,/itinerary\.travelerBudgetAssumption/);
+assert.match(itineraryView,/itinerary\.travelerBudgetAssumption/);
 assert.match(pdf,/travelerBudgetAssumption/);
 assert.match(server,/No gender-based surcharge is applied/);
 assert.match(server,/does not add business-class airfare/);
