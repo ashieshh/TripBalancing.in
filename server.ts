@@ -2591,6 +2591,7 @@ app.post("/api/recommend-destinations", verifyUserAuth, async (req, res) => {
         ? `Prefer these previously visited favourites when suitable: ${visitedDestinations.join(", ") || "none supplied"}.`
         : `Previously visited places may be included, but prefer fresh options: ${visitedDestinations.join(", ") || "none"}.`;
 
+    const normalizedRecommendationChildrenAges = Array.isArray(childrenAges) ? childrenAges.map(Number).filter((age: number) => Number.isInteger(age) && age >= 0 && age <= 17).slice(0, 20) : [];
     const prompt = `Recommend exactly 5 realistic travel destinations for a TripBalancing user.
 
 User profile:
@@ -2598,6 +2599,8 @@ User profile:
 - Trip scope: ${tripScope || "Both"}
 - Duration: ${days} days
 - Travelers: ${travelers}
+- Children’s ages: ${normalizedRecommendationChildrenAges.length ? normalizedRecommendationChildrenAges.join(", ") : "Not specified"}
+- Requested rooms: ${roomCount || "Standard occupancy estimate"}
 - Traveler type: ${travelerType}
 - Travel style: ${travelStyle}
 - Budget mode: ${budgetMode || "fixed"}
