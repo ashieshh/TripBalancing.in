@@ -332,12 +332,14 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
     if (childrenAges.some(age => !Number.isInteger(age) || age < 0 || age > 17) || childrenAges.length >= travelers) return setError("Enter valid child ages from 0 to 17, with at least one adult traveler.");
     const roomCount = roomCountInput.trim() ? Number(roomCountInput) : undefined;
     if (roomCount !== undefined && (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > travelers)) return setError("Rooms required must be a whole number between 1 and the number of travelers.");
-    const quotedFlightTotalInr = quotedAirfareInput.trim() ? Number(quotedAirfareInput) * getLiveCrossRate(budgetCurrency, "INR") : undefined;
-    if (quotedAirfareInput.trim() && (!Number.isFinite(Number(quotedAirfareInput)) || Number(quotedAirfareInput) <= 0 || !Number.isFinite(quotedFlightTotalInr))) return setError("Enter a valid total round-trip airfare quote.");
+    if (quotedAirfareInput.trim() && (!Number.isFinite(Number(quotedAirfareInput)) || Number(quotedAirfareInput) <= 0)) return setError("Enter a valid total round-trip airfare quote.");
+    let quotedFlightTotalInr: number | undefined;
 
     // Validate both locations before any budget calculation. Never allow the AI to
     // silently reinterpret a typo such as "mumu" as a completely different city.
     try {
+      quotedFlightTotalInr = quotedAirfareInput.trim() ? Number(quotedAirfareInput) * getLiveCrossRate(budgetCurrency, "INR") : undefined;
+      if (quotedFlightTotalInr !== undefined && (!Number.isFinite(quotedFlightTotalInr) || quotedFlightTotalInr <= 0)) return setError("Enter a valid total round-trip airfare quote.");
       const validationResponse = await fetch("/api/validate-locations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
