@@ -24,6 +24,7 @@ import {
 } from "./src/services/emailService";
 import { reconcileItineraryBudget, setLiveUsdRates, getLiveCrossRate, detectCurrencyCode, parseNumericValue } from "./src/utils/budgetCalculator";
 import { getAgodaStatus, searchAgodaHotels, warmAgodaCityIndex } from "./src/services/agodaService";
+import { repairKnownAttractionClosureConflicts } from "./src/utils/attractionCalendar";
 
 dotenv.config();
 
@@ -4723,7 +4724,7 @@ function repairBlockingFinalQuality(itinerary:any) {
   const travelMinutes=(a:any)=>{const raw=String(a?.travelTimeFromPrevious||'').toLowerCase();const hours=raw.match(/(\d+(?:\.\d+)?)\s*h(?:our)?/);const mins=raw.match(/(\d+)\s*m(?:in)?/);return Math.round((hours?Number(hours[1])*60:0)+(mins?Number(mins[1]):0));};
   const isArrival=(a:any)=>/(arrival|arrive|airport transfer.*stay|airport transfer.*check|station transfer.*stay|hotel check[- ]?in|heritage check[- ]?in|premium stay|bag drop)/i.test(`${a?.title||''} ${a?.description||''}`)&&!/(departure|return flight|head .*airport|to airport)/i.test(`${a?.title||''} ${a?.description||''}`);
   const isDeparture=(a:any)=>/(departure transfer|airport departure|transfer to airport|to the airport|head .*airport|return flight|return train|station departure|check[- ]?out.*airport|airport lounge.*before boarding)/i.test(`${a?.title||''} ${a?.description||''}`);
-  const mealRole=(a:any)=>{const label=String(a?.title||'');return /\bbrunch\b|\blunch\b|regional meal/i.test(label)?'lunch':/\bdinner\b|signature dining|evening meal/i.test(label)?'dinner':'';};
+  const mealRole=(a:any)=>{const label=String(a?.title||'');const detail=String(a?.description||'');const combined=label+' '+detail;const time=parseTime(a?.time);if(/\bbrunch\b|\blunch\b|regional meal/i.test(label))return'lunch';if(/\bdinner\b|signature dining|evening meal/i.test(label))return'dinner';const substantialFood=/(complete|substantial|main course|culinary experience|regional dish|savory meal|full meal)/i.test(combined)&&/(food|dish|course|culinary|lamb|pasta|pizza|meat|fish|restaurant|dining|abbacchio|trippa|carbonara)/i.test(combined);return time>=17*60&&substantialFood?'dinner':'';};
   const norm=(v:any)=>String(v||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\b(the|a|an|private|priority|visit|experience|tour|regional|signature|local|at|to|of|and)\b/g,' ').replace(/\s+/g,' ').trim();
   const cleanCopy=(value:any)=>{
     let text=String(value||'');
@@ -5358,7 +5359,7 @@ function repairFinalStyleIntegrity(itinerary:any) {
   const duration=(activity:any)=>{const raw=String(activity?.visitDuration||'').toLowerCase();const range=raw.match(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*(hour|hr|min)/);if(range)return /min/.test(range[3])?Number(range[2]):Number(range[2])*60;const one=raw.match(/(\d+(?:\.\d+)?)\s*(hour|hr|min)/);if(one)return /min/.test(one[2])?Number(one[1]):Number(one[1])*60;return /breakfast|brunch|lunch|dinner|meal/i.test(String(activity?.title||''))?75:60};
   const isArrival=(activity:any)=>/(arrival|arrive|hotel check[- ]?in|bag drop)/i.test(`${activity?.title||''} ${activity?.description||''}`)&&!/(departure|return|to airport)/i.test(`${activity?.title||''} ${activity?.description||''}`);
   const isDeparture=(activity:any)=>/(departure|to airport|return flight|return train|check[- ]?out)/i.test(`${activity?.title||''} ${activity?.description||''}`);
-  const mealRole=(activity:any):'lunch'|'dinner'|''=>{const label=String(activity?.title||'');if(/\bbrunch\b|\blunch\b|regional meal/i.test(label))return'lunch';if(/\bdinner\b|signature dining|evening meal/i.test(label))return'dinner';return''};
+  const mealRole=(activity:any):'lunch'|'dinner'|''=>{const label=String(activity?.title||'');const detail=String(activity?.description||'');const combined=label+' '+detail;const time=parseTime(activity?.time);if(/\bbrunch\b|\blunch\b|regional meal/i.test(label))return'lunch';if(/\bdinner\b|signature dining|evening meal/i.test(label))return'dinner';const substantialFood=/(complete|substantial|main course|culinary experience|regional dish|savory meal|full meal)/i.test(combined)&&/(food|dish|course|culinary|lamb|pasta|pizza|meat|fish|restaurant|dining|abbacchio|trippa|carbonara)/i.test(combined);return time>=17*60&&substantialFood?'dinner':''};
   const spaSignal=(activity:any)=>/\bspa\b|wellness treatment|massage|hammam|onsen/i.test(`${activity?.title||''} ${activity?.description||''} ${activity?.location||''}`);
   const genericSpaSignal=(activity:any)=>/premium leisure\s*\/\s*spa|spa\s*\/\s*wellness|spa & wellness session|wellness recovery|destination-appropriate elevated experience|luxury spa\s*\/\s*resort/i.test(`${activity?.title||''} ${activity?.description||''} ${activity?.location||''}`);
   const nightlifeSignal=(activity:any)=>/live music|jazz|cocktail|nightlife|late[- ]?night|\bclub\b|\bbar\b|\blounge\b|performance venue|evening at/i.test(`${activity?.title||''} ${activity?.description||''} ${activity?.location||''}`);
@@ -6786,6 +6787,8 @@ Return the response in strict JSON format.`;
     repairFinalStyleIntegrity(reconciledItinerary);
     // Route enrichment must be the last structural transformation so an unknown
     // departure gateway cannot inherit stale city-centre coordinates.
+    // Repair known closures before route enrichment so moved visits get fresh route data.
+    repairKnownAttractionClosureConflicts(reconciledItinerary);
     const finalRoutedItinerary = applySmartRouteAndTransport(reconciledItinerary);
     Object.assign(reconciledItinerary, finalRoutedItinerary);
     // Re-price accommodation from the selected-style Agoda recommendation.
@@ -7487,6 +7490,8 @@ Return the response in strict JSON format.`;
     repairFinalStyleIntegrity(reconciledFallback);
     repairBlockingFinalQuality(reconciledFallback);
     repairFinalStyleIntegrity(reconciledFallback);
+    // Apply the same closure-aware repair to curated fallback trips before routing.
+    repairKnownAttractionClosureConflicts(reconciledFallback);
     const routedFallback = applySmartRouteAndTransport(reconciledFallback);
     Object.assign(reconciledFallback, routedFallback);
     reconcileItineraryBudget(reconciledFallback);
