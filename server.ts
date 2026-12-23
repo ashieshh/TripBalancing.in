@@ -6789,6 +6789,9 @@ Return the response in strict JSON format.`;
     // departure gateway cannot inherit stale city-centre coordinates.
     // Repair known closures before route enrichment so moved visits get fresh route data.
     repairKnownAttractionClosureConflicts(reconciledItinerary);
+    repairBlockingFinalQuality(reconciledItinerary);
+    repairFinalStyleIntegrity(reconciledItinerary);
+    repairKnownAttractionClosureConflicts(reconciledItinerary);
     const finalRoutedItinerary = applySmartRouteAndTransport(reconciledItinerary);
     Object.assign(reconciledItinerary, finalRoutedItinerary);
     // Re-price accommodation from the selected-style Agoda recommendation.
@@ -7491,6 +7494,9 @@ Return the response in strict JSON format.`;
     repairBlockingFinalQuality(reconciledFallback);
     repairFinalStyleIntegrity(reconciledFallback);
     // Apply the same closure-aware repair to curated fallback trips before routing.
+    repairKnownAttractionClosureConflicts(reconciledFallback);
+    repairBlockingFinalQuality(reconciledFallback);
+    repairFinalStyleIntegrity(reconciledFallback);
     repairKnownAttractionClosureConflicts(reconciledFallback);
     const routedFallback = applySmartRouteAndTransport(reconciledFallback);
     Object.assign(reconciledFallback, routedFallback);
