@@ -588,21 +588,6 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <FieldLabel label="Children's ages (optional)">
-          <input type="text" value={childrenAgesInput} onChange={(event) => setChildrenAgesInput(event.target.value)} placeholder="e.g. 4, 9" className="input-field" />
-          <p className="text-[11px] text-slate-500">Children are included in the traveler count. Ages guide itinerary and hotel search; no unverified discounts are assumed.</p>
-        </FieldLabel>
-        <FieldLabel label="Rooms required (optional)">
-          <input type="number" min="1" max={travelers} value={roomCountInput} onChange={(event) => setRoomCountInput(event.target.value)} placeholder={String(Math.ceil(travelers / 2)) + " standard estimate"} className="input-field" />
-          <p className="text-[11px] text-slate-500">Leave blank to estimate two travelers per room.</p>
-        </FieldLabel>
-        <FieldLabel label="Quoted round-trip airfare total (optional)">
-          <input type="number" min="1" value={quotedAirfareInput} onChange={(event) => setQuotedAirfareInput(event.target.value)} placeholder={budgetCurrency + " total for all travelers"} className="input-field" />
-          <p className="text-[11px] text-slate-500">Enter a current quote for the whole party; it replaces the generic airfare estimate.</p>
-        </FieldLabel>
-      </section>
-
       {planningMode === "help_choose" && (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/40">
           <div>
@@ -654,6 +639,21 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
         <p className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Who is travelling?</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{TRAVELER_TYPES.map((item) => <ChoiceButton key={item.name} selected={travelerType === item.name} onClick={() => selectTravelerType(item.name)}><span className="mr-1">{item.icon}</span>{item.name}</ChoiceButton>)}</div>
         <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">Traveller type personalizes the itinerary; it does not add an automatic price premium. The budget changes when real cost inputs change, such as party size, dates, travel style, room occupancy or verified fares. Business class, child discounts and special room rates are not assumed without details.</p>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-3">
+        <FieldLabel label="Children's ages (optional)">
+          <input type="text" value={childrenAgesInput} onChange={(event) => setChildrenAgesInput(event.target.value)} placeholder="e.g. 4, 9" className="input-field" />
+          <p className="text-[11px] text-slate-500">Children are included in the traveler count. Ages guide itinerary planning; Agoda receives the child count. No unverified discounts are assumed.</p>
+        </FieldLabel>
+        <FieldLabel label="Rooms required (optional)">
+          <input type="number" min="1" max={travelers} value={roomCountInput} onChange={(event) => setRoomCountInput(event.target.value)} placeholder={String(Math.ceil(travelers / 2)) + " standard estimate"} className="input-field" />
+          <p className="text-[11px] text-slate-500">Leave blank to estimate two travelers per room.</p>
+        </FieldLabel>
+        <FieldLabel label="Quoted round-trip airfare total (optional)">
+          <input type="number" min="1" value={quotedAirfareInput} onChange={(event) => setQuotedAirfareInput(event.target.value)} placeholder={budgetCurrency + " total for all travelers"} className="input-field" />
+          <p className="text-[11px] text-slate-500">Enter a current quote for the whole party; it replaces the generic airfare estimate.</p>
+        </FieldLabel>
       </section>
 
       <section id="travel-style-section" className="space-y-3">
