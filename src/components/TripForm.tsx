@@ -21,7 +21,7 @@ import {
   TravelStyle,
   TripInput,
 } from "../types";
-import { BudgetFeasibilityResult, evaluateBudgetFeasibility, setLiveUsdRates } from "../utils/budgetCalculator";
+import { BudgetFeasibilityResult, evaluateBudgetFeasibility, getLiveCrossRate, setLiveUsdRates } from "../utils/budgetCalculator";
 import LocationAutocomplete, { LocationSuggestion } from "./LocationAutocomplete";
 
 interface TripFormProps {
@@ -97,6 +97,9 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
   const fixedBudgetAmount = `${budgetCurrency} ${Number(budgetVal || 0).toLocaleString()}`;
   const recommendedBudgetAmount = `${budgetCurrency} AI Recommended`;
   const [travelers, setTravelers] = useState(1);
+  const [childrenAgesInput, setChildrenAgesInput] = useState("");
+  const [roomCountInput, setRoomCountInput] = useState("");
+  const [quotedAirfareInput, setQuotedAirfareInput] = useState("");
   const [travelerType, setTravelerType] = useState<TravelerType>("Couple");
   const [travelStyle, setTravelStyle] = useState<TravelStyle>("Budget");
   const [budgetMode, setBudgetMode] = useState<BudgetMode>("fixed");
@@ -271,6 +274,10 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
     if (!originConfirmed) return setError("Please select your starting city from the location suggestions.");
     if (!travelDays) return setError("Please enter the number of travel days.");
     if (!recommendBudget && (!budgetVal || Number(budgetVal) <= 0)) return setError("Please enter your total budget.");
+    const recommendationChildrenAges = childrenAgesInput.trim() ? childrenAgesInput.split(/[;,\s]+/).filter(Boolean).map(Number) : [];
+    if (recommendationChildrenAges.some(age => !Number.isInteger(age) || age < 0 || age > 17) || recommendationChildrenAges.length >= travelers) return setError("Enter valid child ages from 0 to 17, with at least one adult traveler.");
+    const recommendationRoomCount = roomCountInput.trim() ? Number(roomCountInput) : undefined;
+    if (recommendationRoomCount !== undefined && (!Number.isInteger(recommendationRoomCount) || recommendationRoomCount < 1 || recommendationRoomCount > travelers)) return setError("Rooms required must be a whole number between 1 and the number of travelers.");
 
     setRecommendationLoading(true);
     try {
@@ -284,6 +291,8 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
           days: Number(travelDays),
           travelers,
           travelerType,
+          childrenAges: recommendationChildrenAges,
+          roomCount: roomCountInput.trim() ? Number(roomCountInput) : undefined,
           travelStyle,
           budgetMode,
           budgetAmount: recommendBudget ? recommendedBudgetAmount : fixedBudgetAmount,
@@ -323,10 +332,18 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
     if (!destinationConfirmed) return setError(planningMode === "help_choose" ? "Please select one recommended destination first." : "Please select your destination from the suggestions before continuing.");
     if (!tripDatesValid) return setError("Please select the trip dates.");
     if (!recommendBudget && (!budgetVal || Number(budgetVal) <= 0)) return setError("Please enter your total trip budget.");
+    const childrenAges = childrenAgesInput.trim() ? childrenAgesInput.split(/[;,\s]+/).filter(Boolean).map(Number) : [];
+    if (childrenAges.some(age => !Number.isInteger(age) || age < 0 || age > 17) || childrenAges.length >= travelers) return setError("Enter valid child ages from 0 to 17, with at least one adult traveler.");
+    const roomCount = roomCountInput.trim() ? Number(roomCountInput) : undefined;
+    if (roomCount !== undefined && (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > travelers)) return setError("Rooms required must be a whole number between 1 and the number of travelers.");
+    if (quotedAirfareInput.trim() && (!Number.isFinite(Number(quotedAirfareInput)) || Number(quotedAirfareInput) <= 0)) return setError("Enter a valid total round-trip airfare quote.");
+    let quotedFlightTotalInr: number | undefined;
 
     // Validate both locations before any budget calculation. Never allow the AI to
     // silently reinterpret a typo such as "mumu" as a completely different city.
     try {
+      quotedFlightTotalInr = quotedAirfareInput.trim() ? Number(quotedAirfareInput) * getLiveCrossRate(budgetCurrency, "INR") : undefined;
+      if (quotedFlightTotalInr !== undefined && (!Number.isFinite(quotedFlightTotalInr) || quotedFlightTotalInr <= 0)) return setError("Enter a valid total round-trip airfare quote.");
       const validationResponse = await fetch("/api/validate-locations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -366,6 +383,9 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
           days: Math.max(1, Number(travelDays) || Math.ceil((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1),
           travelStyle,
           userBudgetInput: fixedBudgetAmount,
+          childrenAges,
+          roomCount,
+          quotedFlightTotalInr,
           startDate,
           endDate,
         });
@@ -388,6 +408,9 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
         budgetAmount: recommendBudget ? recommendedBudgetAmount : fixedBudgetAmount,
         travelers,
         travelerType,
+        childrenAges,
+        roomCount,
+        quotedFlightTotalInr,
         travelStyle,
         budgetMode,
         tripPurpose,
@@ -622,6 +645,21 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
         <p className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Who is travelling?</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{TRAVELER_TYPES.map((item) => <ChoiceButton key={item.name} selected={travelerType === item.name} onClick={() => selectTravelerType(item.name)}><span className="mr-1">{item.icon}</span>{item.name}</ChoiceButton>)}</div>
         <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">Traveller type personalizes the itinerary; it does not add an automatic price premium. The budget changes when real cost inputs change, such as party size, dates, travel style, room occupancy or verified fares. Business class, child discounts and special room rates are not assumed without details.</p>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-3">
+        <FieldLabel label="Children's ages (optional)">
+          <input type="text" value={childrenAgesInput} onChange={(event) => setChildrenAgesInput(event.target.value)} placeholder="e.g. 4, 9" className="input-field" />
+          <p className="text-[11px] text-slate-500">Children are included in the traveler count. Ages guide itinerary planning and Agoda occupancy pricing. No unverified discounts are assumed.</p>
+        </FieldLabel>
+        <FieldLabel label="Rooms required (optional)">
+          <input type="number" min="1" max={travelers} value={roomCountInput} onChange={(event) => setRoomCountInput(event.target.value)} placeholder={String(Math.ceil(travelers / 2)) + " standard estimate"} className="input-field" />
+          <p className="text-[11px] text-slate-500">Leave blank to estimate two travelers per room.</p>
+        </FieldLabel>
+        <FieldLabel label="Quoted round-trip airfare total (optional)">
+          <input type="number" min="1" value={quotedAirfareInput} onChange={(event) => setQuotedAirfareInput(event.target.value)} placeholder={budgetCurrency + " total for all travelers"} className="input-field" />
+          <p className="text-[11px] text-slate-500">Enter a current quote for the whole party; it replaces the generic airfare estimate.</p>
+        </FieldLabel>
       </section>
 
       <section id="travel-style-section" className="space-y-3">

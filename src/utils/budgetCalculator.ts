@@ -8,6 +8,9 @@ export interface BudgetFactorsInput {
   travelStyle: string; // Budget, Mid-range, Premium, Luxury, Family, Solo, Adventure
   userBudgetInput?: string | number; // User entered budget string or number
   flightEstimateInr?: number; // Optional market-based round-trip total for ALL travelers
+  quotedFlightTotalInr?: number; // Optional user-supplied round-trip quote for the whole party, in INR
+  childrenAges?: number[]; // Children are included in travelers; no unverified discount is applied
+  roomCount?: number; // Explicit rooms override the standard two-person room estimate
   startDate?: string; // Used for seasonality and exact hotel-night calculation
   endDate?: string; // Used with startDate to calculate hotel nights
 }
@@ -220,7 +223,10 @@ export const calculateRealWorldBudget = (input: BudgetFactorsInput): CalculatedC
   const days = Math.max(1, input.days || 1);
   // Hotel nights come from the actual dates when available. A 4-day Aug 31 → Sep 3 trip is 3 nights.
   const nights = calculateHotelNights(input.startDate, input.endDate, days);
-  const rooms = Math.ceil(travelers / 2);
+  const requestedRooms = Number(input.roomCount);
+  const rooms = Number.isInteger(requestedRooms) && requestedRooms >= 1 && requestedRooms <= travelers
+    ? requestedRooms
+    : Math.ceil(travelers / 2);
   const styleRaw = (input.travelStyle || "Mid-range").toLowerCase();
 
   let style: "budget" | "mid" | "luxury" = "mid";
@@ -307,8 +313,12 @@ export const calculateRealWorldBudget = (input: BudgetFactorsInput): CalculatedC
   // that total is authoritative for the whole party. The route-band model remains the fallback.
   const marketFlightTotalInr = Number(input.flightEstimateInr);
   const hasMarketFlightEstimate = Number.isFinite(marketFlightTotalInr) && marketFlightTotalInr > 0;
-  let flightCostPerPerson = hasMarketFlightEstimate ? marketFlightTotalInr / travelers : 0;
-  if (hasMarketFlightEstimate && !samePlaceTrip) {
+  const quotedFlightTotalInr = Number(input.quotedFlightTotalInr);
+  const hasQuotedFlightTotal = Number.isFinite(quotedFlightTotalInr) && quotedFlightTotalInr > 0;
+  let flightCostPerPerson = hasQuotedFlightTotal ? quotedFlightTotalInr / travelers : hasMarketFlightEstimate ? marketFlightTotalInr / travelers : 0;
+  if (hasQuotedFlightTotal && !samePlaceTrip) {
+    // A user-entered round-trip quote for the entire party takes precedence over cached market/model fares.
+  } else if (hasMarketFlightEstimate && !samePlaceTrip) {
     // Keep the recent market-derived round-trip estimate.
   } else if (samePlaceTrip) {
     // Same-city/local trips must never be charged intercity flight/train transit.
@@ -413,7 +423,7 @@ export const calculateRealWorldBudget = (input: BudgetFactorsInput): CalculatedC
   // Compute the economic trip cost ONCE in canonical INR.
   // The selected currency is display-only and must never change the underlying trip price.
   // This intentionally has no passport/nationality-specific price adjustment.
-  const flightTotalInr = Math.round(flightCostPerPerson * travelers);
+  const flightTotalInr = Math.round(hasQuotedFlightTotal && !samePlaceTrip ? quotedFlightTotalInr : flightCostPerPerson * travelers);
   const hotelTotalInr = Math.round(hotelNightRate * nights * rooms);
   const foodTotalInr = Math.round(dailyFoodRate * days * travelers);
   const localTransportTotalInr = Math.round(dailyTransportRate * days * travelers);
@@ -543,6 +553,9 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
     travelStyle,
     userBudgetInput,
     flightEstimateInr: Number(itinerary.flightEstimateInr) || undefined,
+    quotedFlightTotalInr: Number(itinerary.quotedFlightTotalInr) || undefined,
+    childrenAges: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges : [],
+    roomCount: Number(itinerary.roomCount) || undefined,
     startDate: itinerary.startDate,
     endDate: itinerary.endDate
   });
@@ -583,7 +596,8 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
   // the destination/style accommodation allowance. Compare like-for-like
   // per-room nightly rates in the trip currency before ranking by guest score.
   const nightsForHotelSelection = calculateHotelNights(itinerary.startDate, itinerary.endDate, days);
-  const roomsForHotelSelection = Math.ceil(travelers / 2);
+  const requestedRoomCount = Number(itinerary.roomCount);
+  const roomsForHotelSelection = Number.isInteger(requestedRoomCount) && requestedRoomCount >= 1 && requestedRoomCount <= travelers ? requestedRoomCount : Math.ceil(travelers / 2);
   const estimatedRoomNightAllowance = nightsForHotelSelection > 0
     ? Math.max(0, Number(calculated.hotel) || 0) / nightsForHotelSelection / roomsForHotelSelection
     : 0;
@@ -975,7 +989,8 @@ export const reconcileItineraryBudget = (itinerary: any): any => {
   }
   const dayCountForRates = Math.max(1, days);
   const nightsForRates = Math.max(1, days - 1);
-  const roomsForRates = Math.max(1, Math.ceil(travelers / 2));
+  const requestedRoomsForRates = Number(itinerary.roomCount);
+  const roomsForRates = Number.isInteger(requestedRoomsForRates) && requestedRoomsForRates >= 1 && requestedRoomsForRates <= travelers ? requestedRoomsForRates : Math.max(1, Math.ceil(travelers / 2));
 
   // Hotel cards: retain hotel names/ratings, replace prices with consistent trip-currency rates.
   if (itinerary.hotelRecommendations) {

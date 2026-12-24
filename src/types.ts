@@ -31,6 +31,12 @@ export interface TripInput {
   budgetWarning?: string;
   travelers: number;
   travelerType?: TravelerType;
+  /** Ages of children included in the total traveler count; no automatic discounts are inferred. */
+  childrenAges?: number[];
+  /** Explicit number of rooms; omitted means the standard two-person room estimate. */
+  roomCount?: number;
+  /** User-supplied round-trip airfare quote for the whole party, normalized to INR. */
+  quotedFlightTotalInr?: number;
   travelStyle: TravelStyle;
   budgetMode?: BudgetMode;
   tripPurpose?: string;
@@ -188,6 +194,12 @@ export interface Itinerary {
   travelerType?: TravelerType;
   /** Explains which traveler-profile assumptions were and were not priced. */
   travelerBudgetAssumption?: string;
+  /** Ages of children included in travelers; used for planning and provider occupancy. */
+  childrenAges?: number[];
+  /** Explicit room count supplied by the traveler. */
+  roomCount?: number;
+  /** User-supplied round-trip airfare quote for the entire party, in INR. */
+  quotedFlightTotalInr?: number;
   travelStyle: string;
   days: DayItinerary[];
   estimatedBudgetBreakdown: BudgetBreakdown;
@@ -205,7 +217,7 @@ export interface Itinerary {
   /** Recent cached airfare estimate injected by the backend when available. */
   flightEstimateInr?: number;
   flightEstimatePerTravelerInr?: number;
-  flightEstimateSource?: "travelpayouts-aviasales-cache" | "route-model-fallback";
+  flightEstimateSource?: "travelpayouts-aviasales-cache" | "route-model-fallback" | "user-provided-quote";
   flightEstimateRoute?: string;
   flightEstimateAirline?: string;
   flightEstimateObservedAt?: string;

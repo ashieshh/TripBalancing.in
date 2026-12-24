@@ -9,6 +9,8 @@ const server=read('server.ts');
 const types=read('src/types.ts');
 const itineraryView=read('src/components/ItineraryView.tsx');
 const pdf=read('src/utils/pdfGenerator.ts');
+const budgetCalculator=read('src/utils/budgetCalculator.ts');
+const agodaService=read('src/services/agodaService.ts');
 
 const travelerTypes=['Couple','Honeymoon','Family','Friends','Solo','Business','Senior Citizens','Students','Women-only Trip','Group Trip'];
 const travelStyles=['Budget','Smart Luxury','Luxury','Adventure','Backpacker','Food Explorer','Wellness & Spa','Culture & History','Beach Escape','Nature & Wildlife','Shopping','Nightlife'];
@@ -20,13 +22,38 @@ assert.equal(travelerTypes.length,10,'Expected 10 traveler variants');
 assert.equal(travelStyles.length,12,'Expected 12 travel-style variants');
 assert.match(types,/export type TravelerType/);
 assert.match(types,/travelerType\?: TravelerType/);
-assert.match(server,/travelerBudgetAssumption=budgetAssumptions\[type\]/);
+assert.match(server,/budgetBasis=budgetAssumptions\[type\]/);
 assert.match(form,/Traveller type personalizes the itinerary; it does not add an automatic price premium/);
 assert.match(itineraryView,/itinerary\.travelerBudgetAssumption/);
 assert.match(pdf,/travelerBudgetAssumption/);
 assert.match(server,/No gender-based surcharge is applied/);
 assert.match(server,/does not add business-class airfare/);
-assert.match(server,/child discounts and family-room premiums are not guessed/);
+assert.match(server,/No child discounts or family-room premiums are guessed/);
+
+// Explicit cost inputs must flow from the form through server reconciliation.
+assert.match(types,/childrenAges\?: number\[\]/);
+assert.match(types,/roomCount\?: number/);
+assert.match(types,/quotedFlightTotalInr\?: number/);
+assert.match(form,/Children's ages \(optional\)/);
+assert.match(form,/Rooms required \(optional\)/);
+assert.match(form,/Quoted round-trip airfare total \(optional\)/);
+assert.match(form,/getLiveCrossRate\(budgetCurrency, "INR"\)/);
+assert.match(budgetCalculator,/quotedFlightTotalInr/);
+assert.match(budgetCalculator,/hasQuotedFlightTotal && !samePlaceTrip/);
+assert.match(budgetCalculator,/requestedRooms >= 1 && requestedRooms <= travelers/);
+assert.match(server,/normalizedChildrenAges/);
+assert.match(server,/normalizedRoomCount/);
+assert.match(server,/normalizedQuotedFlightTotalInr/);
+assert.match(server,/Children’s ages/);
+assert.match(server,/user-provided-quote/);
+assert.match(pdf,/user-entered round-trip quote for the whole party/);
+assert.match(types,/user-provided-quote/);
+assert.match(server,/children: Array\.isArray\(itinerary\.childrenAges\)/);
+assert.match(server,/childrenAges: Array\.isArray\(itinerary\.childrenAges\)/);
+assert.match(agodaService,/occupancy: \{ numberOfAdult: adults, numberOfChildren: children, .*childrenAges/);
+assert.match(agodaService,/childAges\.join\(","\)/);
+assert.match(server,/normalizedChildrenAges\.join\(","\)/);
+
 
 for(const travelerType of travelerTypes){
   assert.ok(form.includes(`name: "${travelerType}"`),`${travelerType} is missing from the form`);

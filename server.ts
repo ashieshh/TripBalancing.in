@@ -2566,6 +2566,8 @@ app.post("/api/recommend-destinations", verifyUserAuth, async (req, res) => {
       days,
       travelers,
       travelerType,
+      childrenAges = [],
+      roomCount,
       travelStyle,
       budgetMode,
       budgetAmount,
@@ -2589,6 +2591,7 @@ app.post("/api/recommend-destinations", verifyUserAuth, async (req, res) => {
         ? `Prefer these previously visited favourites when suitable: ${visitedDestinations.join(", ") || "none supplied"}.`
         : `Previously visited places may be included, but prefer fresh options: ${visitedDestinations.join(", ") || "none"}.`;
 
+    const normalizedRecommendationChildrenAges = Array.isArray(childrenAges) ? childrenAges.map(Number).filter((age: number) => Number.isInteger(age) && age >= 0 && age <= 17).slice(0, 20) : [];
     const prompt = `Recommend exactly 5 realistic travel destinations for a TripBalancing user.
 
 User profile:
@@ -2596,6 +2599,8 @@ User profile:
 - Trip scope: ${tripScope || "Both"}
 - Duration: ${days} days
 - Travelers: ${travelers}
+- Children’s ages: ${normalizedRecommendationChildrenAges.length ? normalizedRecommendationChildrenAges.join(", ") : "Not specified"}
+- Requested rooms: ${roomCount || "Standard occupancy estimate"}
 - Traveler type: ${travelerType}
 - Travel style: ${travelStyle}
 - Budget mode: ${budgetMode || "fixed"}
@@ -4442,14 +4447,17 @@ function applyTravelerTypePersonalization(itinerary:any, selectedType?:string) {
   };
   const note=guidance[type]||'Adjust pacing, lodging, dining and transport to the selected traveler group.';
   const budgetAssumptions:Record<string,string>={
-    Family:'Family label alone does not reveal children’s ages or room occupancy. This estimate uses the stated party size and standard two-person room assumption; child discounts and family-room premiums are not guessed.',
+    Family: Array.isArray(itinerary.childrenAges) && itinerary.childrenAges.length ? `Children aged ${itinerary.childrenAges.join(", ")} are included in the party size. No child discounts are applied without a matching provider quote.` : 'Family label alone does not reveal children’s ages. No child discounts or family-room premiums are guessed.',
     Business:'Business travel changes itinerary priorities, not the fare class. This estimate does not add business-class airfare or executive-hotel premiums unless those choices are explicitly priced.',
     'Women-only Trip':'No gender-based surcharge is applied. Safety-conscious itinerary choices do not automatically require paid upgrades; the estimate uses the same destination, dates, party size and travel-style pricing basis.',
     'Senior Citizens':'No age-based fare or accessibility surcharge is assumed without traveler ages and a selected service. The itinerary guidance can still prioritize comfortable pacing.',
     Students:'Student discounts are not deducted unless eligibility and the actual discounted ticket price are verified.',
     'Group Trip':'Group pricing is not assumed. The estimate uses party size and standard room-sharing assumptions; group quotes may differ.',
   };
-  itinerary.travelerBudgetAssumption=budgetAssumptions[type]||'The traveler category personalizes itinerary recommendations. The budget changes only when party size, dates, travel style, room occupancy or verified service prices change.';
+  const budgetBasis=budgetAssumptions[type]||'The traveler category personalizes itinerary recommendations. No automatic traveler-type premium or discount is applied.';
+  const roomBasis=Number(itinerary.roomCount)>0?'Accommodation calculation uses '+Number(itinerary.roomCount)+' requested room(s).':'Accommodation uses the standard two-travelers-per-room estimate unless a room count is entered.';
+  const airfareBasis=Number(itinerary.quotedFlightTotalInr)>0?'Airfare calculation uses the user-entered round-trip quote for the whole party.':'Airfare uses a recent market estimate when available, otherwise a route-based planning estimate.';
+  itinerary.travelerBudgetAssumption=[budgetBasis,roomBasis,airfareBasis].join(' ');
   const tips=Array.isArray(itinerary.travelTips)?itinerary.travelTips:[];
   if(!tips.some((tip:any)=>String(tip).includes(note)))itinerary.travelTips=[note,...tips];
   const firstDay=itinerary.days[0];
@@ -5802,6 +5810,19 @@ async function getMarketFlightEstimate(origin: string, destination: string, depa
 }
 
 async function attachMarketFlightEstimate(itinerary: any, origin: string, destination: string, startDate: string, endDate: string, travelers: number): Promise<any> {
+  const userQuoteInr = Number(itinerary.quotedFlightTotalInr);
+  if (Number.isFinite(userQuoteInr) && userQuoteInr > 0) {
+    itinerary.flightEstimateInr = userQuoteInr;
+    itinerary.flightEstimatePerTravelerInr = userQuoteInr / Math.max(1, Number(travelers) || 1);
+    itinerary.flightEstimateSource = 'user-provided-quote';
+    itinerary.flightEstimateRoute = `${origin || "Origin"} → ${destination}`;
+    delete itinerary.flightEstimateMethod;
+    delete itinerary.flightEstimateAirline;
+    delete itinerary.flightEstimateObservedAt;
+    delete itinerary.flightEstimateSourceDates;
+    delete itinerary.flightEstimateDateDistanceDays;
+    return itinerary;
+  }
   const estimate = await getMarketFlightEstimate(origin, destination, startDate, endDate, travelers);
   if (!estimate) {
     delete itinerary.flightEstimateInr;
@@ -6123,6 +6144,9 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
   let geoCoords: { latitude: number; longitude: number } | null = null;
   let originCoords: { latitude: number; longitude: number } | null = null;
   let diffDays = 3;
+  let normalizedChildrenAges: number[] = [];
+  let normalizedRoomCount: number | undefined;
+  let normalizedQuotedFlightTotalInr: number | undefined;
   const authUser = (req as any).authenticatedUser as { id: string; email: string };
   try {
     // Currency selection must only convert the same economic trip cost.
@@ -6131,10 +6155,22 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
     // populates RATES_CACHE. Reuse that cache here so a slow FX provider can never
     // cause the main trip endpoint to time out or return a host-level HTML 502/504.
     if (RATES_CACHE.data?.rates) setLiveUsdRates(RATES_CACHE.data.rates);
-    const { destination, origin, startDate, endDate, tripDays, budgetAmount, travelers, travelerType, travelStyle, budgetMode, tripPurpose, preferredWeather, interests, visitedDestinations, revisitPreference, planningMode, isAiBudgetPlanner } = req.body;
+    const { destination, origin, startDate, endDate, tripDays, budgetAmount, travelers, travelerType, childrenAges, roomCount, quotedFlightTotalInr, travelStyle, budgetMode, tripPurpose, preferredWeather, interests, visitedDestinations, revisitPreference, planningMode, isAiBudgetPlanner } = req.body;
 
     if (!destination || !startDate || !endDate || !travelers || !travelStyle || (travelStyle !== "Smart Luxury" && !budgetAmount)) {
       return res.status(400).json({ error: "Missing required trip fields." });
+    }
+    normalizedChildrenAges = Array.isArray(childrenAges) ? childrenAges.map(Number) : [];
+    if (normalizedChildrenAges.some((age: number) => !Number.isInteger(age) || age < 0 || age > 17) || normalizedChildrenAges.length >= Number(travelers)) {
+      return res.status(400).json({ error: "Child ages must be whole years from 0 to 17, with at least one adult traveler." });
+    }
+    normalizedRoomCount = roomCount == null || roomCount === "" ? undefined : Number(roomCount);
+    if (normalizedRoomCount !== undefined && (!Number.isInteger(normalizedRoomCount) || normalizedRoomCount < 1 || normalizedRoomCount > Number(travelers))) {
+      return res.status(400).json({ error: "Room count must be a whole number between 1 and the party size." });
+    }
+    normalizedQuotedFlightTotalInr = quotedFlightTotalInr == null || quotedFlightTotalInr === "" ? undefined : Number(quotedFlightTotalInr);
+    if (normalizedQuotedFlightTotalInr !== undefined && (!Number.isFinite(normalizedQuotedFlightTotalInr) || normalizedQuotedFlightTotalInr <= 0 || normalizedQuotedFlightTotalInr > 1000000000)) {
+      return res.status(400).json({ error: "The round-trip airfare quote must be a positive valid total in INR." });
     }
 
     if (!supabaseAdmin) {
@@ -6206,6 +6242,9 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
       startDate, endDate, `${diffDays}d`,
       isAiBudgetPlanner ? "ai-recommended" : `fixed-inr-${canonicalBudgetInr}`,
       String(travelers),
+      normalizedChildrenAges.join(","),
+      String(normalizedRoomCount || "default-rooms"),
+      String(normalizedQuotedFlightTotalInr || "market-flight-estimate"),
       String(travelerType || "").toLowerCase().trim(),
       String(travelStyle || "").toLowerCase().trim(),
       String(budgetMode || "").toLowerCase().trim(),
@@ -6242,6 +6281,9 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
       cachedItinerary.travelStyle = travelStyle;
       cachedItinerary.travelerType = travelerType;
       cachedItinerary.travelers = Number(travelers) || 1;
+      cachedItinerary.childrenAges = normalizedChildrenAges;
+      cachedItinerary.roomCount = normalizedRoomCount;
+      cachedItinerary.quotedFlightTotalInr = normalizedQuotedFlightTotalInr;
       applyTravelerTypePersonalization(cachedItinerary, travelerType);
       await attachLiveAgodaHotelsToItinerary(cachedItinerary);
       // Agoda is attached after structural finalization; reconcile once more so the
@@ -6328,6 +6370,9 @@ Target Details:
 ${origin ? `- Traveling From (Origin City): ${origin}` : ""}
 - Canonical Economic Budget: ${canonicalBudgetForAi}
 - Travelers: ${travelers} people
+- Children’s ages: ${normalizedChildrenAges.length ? normalizedChildrenAges.join(", ") : "Not specified"}
+- Requested rooms: ${normalizedRoomCount || "Use standard occupancy estimate"}
+- User-provided round-trip airfare quote (whole party, INR): ${normalizedQuotedFlightTotalInr || "Not supplied; use market fare if available or route estimate"}
 - Traveler Type: ${travelerType || "Not specified"}
 - Traveler-Type Planning Rules: ${selectedTravelerGuidance}
 - Travel Style: ${travelStyle}
@@ -6368,6 +6413,9 @@ ${origin ? `- Traveling From (Origin City): ${origin}` : ""}
 - Duration: From ${startDate} to ${endDate} (${diffDays} days)
 - Canonical Economic Budget: ${canonicalBudgetForAi}
 - Travelers: ${travelers} people
+- Children’s ages: ${normalizedChildrenAges.length ? normalizedChildrenAges.join(", ") : "Not specified"}
+- Requested rooms: ${normalizedRoomCount || "Use standard occupancy estimate"}
+- User-provided round-trip airfare quote (whole party, INR): ${normalizedQuotedFlightTotalInr || "Not supplied; use market fare if available or route estimate"}
 - Traveler Type: ${travelerType || "Not specified"}
 - Traveler-Type Planning Rules: ${selectedTravelerGuidance}
 - Travel Style: ${travelStyle}
@@ -6745,6 +6793,9 @@ Return the response in strict JSON format.`;
     parsedItinerary.travelStyle = travelStyle;
     parsedItinerary.travelerType = travelerType;
     parsedItinerary.travelers = Number(travelers) || 1;
+    parsedItinerary.childrenAges = normalizedChildrenAges;
+    parsedItinerary.roomCount = normalizedRoomCount;
+    parsedItinerary.quotedFlightTotalInr = normalizedQuotedFlightTotalInr;
     // The user's submitted budget/currency is the single source of truth.
     // Gemini is not allowed to replace it with destination-local currency.
     parsedItinerary.budgetAmount = effectiveBudgetAmount;
@@ -7290,7 +7341,7 @@ Return the response in strict JSON format.`;
       });
     }
 
-    const fallbackItinerary = {
+    const fallbackItinerary: any = {
       destination: destination,
       origin: origin || "",
       startDate: startDate,
@@ -7478,10 +7529,18 @@ Return the response in strict JSON format.`;
       startDate, endDate, `${diffDays}d`,
       isAiBudgetPlanner ? "ai-recommended" : `fixed-inr-${fallbackCanonicalBudgetInr}`,
       String(travelers),
+      normalizedChildrenAges.join(","),
+      String(normalizedRoomCount || "default-rooms"),
+      String(normalizedQuotedFlightTotalInr || "market-flight-estimate"),
       String(travelStyle || "").toLowerCase().trim(),
     ].join("|");
     const fallbackCacheKey = crypto.createHash("sha256").update(fallbackIdentity).digest("hex");
     fallbackItinerary.budgetAmount = budgetAmount;
+    fallbackItinerary.travelers = Number(travelers) || 1;
+    fallbackItinerary.travelerType = travelerType;
+    fallbackItinerary.childrenAges = normalizedChildrenAges;
+    fallbackItinerary.roomCount = normalizedRoomCount;
+    fallbackItinerary.quotedFlightTotalInr = normalizedQuotedFlightTotalInr;
     const pricedFallback = await attachMarketFlightEstimate({ ...fallbackItinerary, plannedBudget: budgetAmount }, origin || "", destination, startDate, endDate, travelers);
     const reconciledFallback = finalizeItineraryForUser(pricedFallback, diffDays);
     await attachLiveAgodaHotelsToItinerary(reconciledFallback);
@@ -7615,8 +7674,9 @@ async function attachLiveAgodaHotelsToItinerary(itinerary: any): Promise<any> {
       destination: String(itinerary.destination),
       checkInDate: String(itinerary.startDate),
       checkOutDate: String(itinerary.endDate),
-      adults: Math.max(1, Number(itinerary.travelers) || 1),
-      children: 0,
+      adults: Math.max(1, (Number(itinerary.travelers) || 1) - (Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0)),
+      children: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0,
+      childrenAges: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges : [],
       currency,
       maxResult: 18,
     });

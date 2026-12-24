@@ -380,6 +380,7 @@ export async function searchAgodaHotels(input: {
   checkOutDate: string;
   adults?: number;
   children?: number;
+  childrenAges?: number[];
   currency?: string;
   maxResult?: number;
 }): Promise<{ city: CityRecord; hotels: AgodaHotelResult[] }> {
@@ -406,9 +407,11 @@ export async function searchAgodaHotels(input: {
 
   const adults = Math.max(1, Math.min(20, Math.floor(Number(input.adults) || 2)));
   const children = Math.max(0, Math.min(10, Math.floor(Number(input.children) || 0)));
+  const suppliedChildAges = Array.isArray(input.childrenAges) ? input.childrenAges.map(Number) : [];
+  const childAges = suppliedChildAges.length === children && suppliedChildAges.every(age => Number.isInteger(age) && age >= 0 && age <= 17) ? suppliedChildAges : [];
   const currency = /^[A-Z]{3}$/.test(String(input.currency || "").toUpperCase()) ? String(input.currency).toUpperCase() : "USD";
   const maxResult = Math.max(1, Math.min(30, Math.floor(Number(input.maxResult) || 12)));
-  const cacheKey = [city.cityId, input.checkInDate, input.checkOutDate, adults, children, currency, maxResult].join("|");
+  const cacheKey = [city.cityId, input.checkInDate, input.checkOutDate, adults, children, childAges.join(","), currency, maxResult].join("|");
   const cached = hotelSearchCache.get(cacheKey);
   if (cached && Date.now() - cached.at < SEARCH_TTL) {
     console.log(`[Agoda] Hotel search cache hit for cityId=${city.cityId}; returning ${cached.data.length} hotels.`);
@@ -432,7 +435,7 @@ export async function searchAgodaHotels(input: {
         maxResult,
         minimumReviewScore: 0,
         minimumStarRating: 0,
-        occupancy: { numberOfAdult: adults, numberOfChildren: children },
+        occupancy: { numberOfAdult: adults, numberOfChildren: children, ...(childAges.length ? { childrenAges: childAges } : {}) },
         sortBy: "Recommended"
       },
       checkInDate: input.checkInDate,
