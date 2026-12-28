@@ -1567,7 +1567,7 @@ export const exportPremiumTravelPDF = async (
     { label: "REALISTIC ESTIMATE", val: String((itinerary as any).realisticEstimatedCost || itinerary.estimatedBudgetBreakdown?.total || "Calculating"), color: [2, 132, 199] },
     { label: "TRIP DURATION", val: `${itinerary.days?.length || 0} Days`, color: [79, 70, 229] },
     { label: "TRAVEL PARTY", val: `${Math.max(1, Number(itinerary.travelers) || 1)} Travelers${Array.isArray(itinerary.childrenAges) && itinerary.childrenAges.length ? ` (${Math.max(0, Number(itinerary.travelers) - itinerary.childrenAges.length)} adults, ${itinerary.childrenAges.length} children)` : ""}`, color: [217, 119, 6] },
-    { label: "TRAVEL STYLE", val: String(itinerary.travelStyle || "Premium").toUpperCase(), color: [20, 184, 166] },
+    { label: "TRIP PROFILE", val: `${String(itinerary.travelerType || "General").toUpperCase()} · ${String(itinerary.travelStyle || "Premium").toUpperCase()}`, color: [20, 184, 166] },
     { label: "TRAVEL DATES", val: (travelDateRange || "DATES NOT PROVIDED").toUpperCase(), color: [225, 29, 72] },
     itinerary.origin
       ? { label: "TRAVELING FROM", val: String(itinerary.origin).toUpperCase(), color: [147, 51, 234] }
