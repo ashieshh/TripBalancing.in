@@ -3,6 +3,7 @@ import { reconcileItineraryBudget } from "./budgetCalculator";
 import { findKnownAttractionClosureConflicts } from "./attractionCalendar";
 import QRCode from "qrcode";
 import { buildDailyDirectionsUrl } from "./dailyNavigation";
+import { isGenericFoodVenue } from "./foodVenue";
 
 // Helper to load QR code or fall back
 const loadImgUrlBase64 = (url: string): Promise<string | null> => {
@@ -1982,7 +1983,7 @@ export const exportPremiumTravelPDF = async (
         const estimatedPrice = estimateFoodPriceRange(food, idx, itinerary, currencySym);
 
         // Badge 1: Must Try (Amber, wider and perfectly centered)
-        drawCenteredBadge(doc, contentX, detailY, 60, 4.5, `Must Try: ${food.mustTryAt}`, undefined, [254, 243, 199], [217, 119, 6]);
+        drawCenteredBadge(doc, contentX, detailY, 60, 4.5, isGenericFoodVenue(food.mustTryAt) ? "Venue not verified" : `Must Try: ${food.mustTryAt}`, undefined, [254, 243, 199], [217, 119, 6]);
 
         // Badge 2: editorial label. Never manufacture a numeric customer rating.
         drawCenteredBadge(doc, contentX + 64, detailY, 28, 4.5, "LOCAL PICK", undefined, [236, 253, 245], [13, 148, 136]);
