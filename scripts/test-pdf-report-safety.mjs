@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [budget, pdf, server] = await Promise.all([
+const [budget, pdf, server, foodVenue, itineraryView] = await Promise.all([
   readFile(new URL("../src/utils/budgetCalculator.ts", import.meta.url), "utf8"),
   readFile(new URL("../src/utils/pdfGenerator.ts", import.meta.url), "utf8"),
   readFile(new URL("../server.ts", import.meta.url), "utf8"),
+  readFile(new URL("../src/utils/foodVenue.ts", import.meta.url), "utf8"),
+  readFile(new URL("../src/components/ItineraryView.tsx", import.meta.url), "utf8"),
 ]);
 
 // Currency safety: IDR must be identified as a source currency and must not
@@ -20,6 +22,20 @@ assert.match(budget, /if \(isTransfer\)[\s\S]*?sourceMoneyToTrip\(raw\)[\s\S]*?"
 // Attraction safety: missing ticket prices must remain unpriced, not fabricated.
 assert.match(budget, /'Price to confirm'/);
 assert.match(budget, /verify official ticket/);
+
+// Report integrity: actual party composition and explicit room count must be used.
+assert.match(pdf, /Number\(itinerary\.roomCount\)/);
+assert.match(pdf, /Travelers.*adults.*children/);
+assert.match(pdf, /hotelOccupancyNote/);
+
+// Generic restaurant descriptions must not be displayed as verified eatery names.
+assert.match(foodVenue, /well-reviewed\|established\|traditional/);
+assert.match(pdf, /isGenericFoodVenue\(food\.mustTryAt\)/);
+assert.match(itineraryView, /isGenericFoodVenue\(food\.mustTryAt\)/);
+
+// Hotel tiers in the server must be based on the per-room allowance, not percentiles.
+assert.match(server, /classifyAgodaHotelsByRoomBudget/);
+assert.match(server, /perRoomNightAllowance/);
 
 // Hotel arithmetic: retain fractional currency values so per-room × rooms ×
 // nights reconciles to the accommodation allowance.
