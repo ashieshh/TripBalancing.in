@@ -96,7 +96,7 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
   const budgetPrefix = currencySymbols[budgetCurrency];
   const fixedBudgetAmount = `${budgetCurrency} ${Number(budgetVal || 0).toLocaleString()}`;
   const recommendedBudgetAmount = `${budgetCurrency} AI Recommended`;
-  const [travelers, setTravelers] = useState(1);
+  const [travelers, setTravelers] = useState(2);
   const [childrenAgesInput, setChildrenAgesInput] = useState("");
   const [roomCountInput, setRoomCountInput] = useState("");
   const [quotedAirfareInput, setQuotedAirfareInput] = useState("");
