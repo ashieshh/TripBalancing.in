@@ -29,7 +29,7 @@ assert.match(pdf, /Travelers.*adults.*children/);
 assert.match(pdf, /hotelOccupancyNote/);
 
 // Generic restaurant descriptions must not be displayed as verified eatery names.
-assert.match(foodVenue, /well-reviewed\|established\|traditional/);
+assert.match(foodVenue, /well\[- \]reviewed/);
 assert.match(pdf, /isGenericFoodVenue\(food\.mustTryAt\)/);
 assert.match(itineraryView, /isGenericFoodVenue\(food\.mustTryAt\)/);
 
