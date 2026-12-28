@@ -7588,6 +7588,7 @@ Return the response in strict JSON format.`;
     repairFinalStyleIntegrity(reconciledFallback);
     const routedFallback = applySmartRouteAndTransport(reconciledFallback);
     Object.assign(reconciledFallback, routedFallback);
+    addSpecialDatePlanningNotes(reconciledFallback);
     reconcileItineraryBudget(reconciledFallback);
     const fallbackUserFacingErrors = validateFinalUserFacingItinerary(reconciledFallback);
     const fallbackBlockingErrors=blockingFinalQualityErrors(fallbackUserFacingErrors);
