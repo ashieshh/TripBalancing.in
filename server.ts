@@ -6161,6 +6161,16 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
     if (!destination || !startDate || !endDate || !travelers || !travelStyle || (travelStyle !== "Smart Luxury" && !budgetAmount)) {
       return res.status(400).json({ error: "Missing required trip fields." });
     }
+    const normalizedTravelerType = String(travelerType || "");
+    if ((normalizedTravelerType === "Couple" || normalizedTravelerType === "Honeymoon") && Number(travelers) !== 2) {
+      return res.status(400).json({ error: "Couple and Honeymoon trips must have exactly 2 travelers. Choose Family, Friends or Group Trip for a larger party." });
+    }
+    if (normalizedTravelerType === "Solo" && Number(travelers) !== 1) {
+      return res.status(400).json({ error: "Solo trips must have exactly 1 traveler." });
+    }
+    if (normalizedTravelerType === "Group Trip" && Number(travelers) < 3) {
+      return res.status(400).json({ error: "Group Trip requires at least 3 travelers." });
+    }
     normalizedChildrenAges = Array.isArray(childrenAges) ? childrenAges.map(Number) : [];
     if (normalizedChildrenAges.some((age: number) => !Number.isInteger(age) || age < 0 || age > 17) || normalizedChildrenAges.length >= Number(travelers)) {
       return res.status(400).json({ error: "Child ages must be whole years from 0 to 17, with at least one adult traveler." });
@@ -7666,7 +7676,8 @@ function buildAgodaGroupBookingUrl(rawUrl: string, adults: number, children: num
 }
 
 function addSpecialDatePlanningNotes(itinerary: any): void {
-  if (!itinerary || !Array.isArray(itinerary.travelTips)) return;
+  if (!itinerary) return;
+  if (!Array.isArray(itinerary.travelTips)) itinerary.travelTips = [];
   const start = new Date(`${itinerary.startDate}T00:00:00Z`);
   const end = new Date(`${itinerary.endDate}T00:00:00Z`);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return;
