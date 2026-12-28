@@ -223,6 +223,7 @@ export default function BudgetBreakdownChart({ breakdown, loggedExpenses = [], i
           // Keep the same itinerary object current so PDF generation performed after
           // this fetch can use the live Agoda cards instead of stale planning estimates.
           itinerary.hotelRecommendations = mapped;
+          itinerary.hotelOccupancyNote = "Agoda rates were searched using a representative per-room occupancy. The booking link reflects the full party and requested room count, but multi-room availability, room allocation and final combined pricing must be confirmed with Agoda.";
           (itinerary as any).hotelRateSource = "agoda";
           // Rare fallback path: if Agoda became ready only after the initial trip response,
           // immediately synchronize the visible budget with the newly received live rate.
