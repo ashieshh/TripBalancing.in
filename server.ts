@@ -6290,6 +6290,7 @@ app.post("/api/generate-itinerary", verifyUserAuth, async (req, res) => {
       // Agoda is attached after structural finalization; reconcile once more so the
       // realistic estimate uses the recommended live Agoda nightly rate when available.
       reconcileItineraryBudget(cachedItinerary);
+      addSpecialDatePlanningNotes(cachedItinerary);
       const cachedSource = cached.data?.generationSource || "gemini";
       cachedItinerary.generationSource = cachedSource;
       let entitlementAfter = authoritativeEntitlement;
@@ -6859,6 +6860,9 @@ Return the response in strict JSON format.`;
     repairFinalStyleIntegrity(reconciledItinerary);
     const finalRoutedItinerary = applySmartRouteAndTransport(reconciledItinerary);
     Object.assign(reconciledItinerary, finalRoutedItinerary);
+    // Special-date caveats are deterministic: itinerary generation has no live
+    // event-search grounding, so it must not imply an event was verified.
+    addSpecialDatePlanningNotes(reconciledItinerary);
     // Re-price accommodation from the selected-style Agoda recommendation.
     reconcileItineraryBudget(reconciledItinerary);
     const finalUserFacingErrors = validateFinalUserFacingItinerary(reconciledItinerary);
@@ -7658,6 +7662,25 @@ function buildAgodaGroupBookingUrl(rawUrl: string, adults: number, children: num
     return url.toString();
   } catch {
     return String(rawUrl || "");
+  }
+}
+
+function addSpecialDatePlanningNotes(itinerary: any): void {
+  if (!itinerary || !Array.isArray(itinerary.travelTips)) return;
+  const start = new Date(`${itinerary.startDate}T00:00:00Z`);
+  const end = new Date(`${itinerary.endDate}T00:00:00Z`);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return;
+  const dates = new Set<string>();
+  for (let cursor = new Date(start); cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+    dates.add(cursor.toISOString().slice(5, 10));
+  }
+  const notes: string[] = [];
+  if (dates.has("12-31")) notes.push("31 December / New Year's Eve: No specific event has been independently verified by itinerary generation. Check official city and venue listings, ticket availability, access restrictions, public transport hours and return transport before making plans.");
+  if (dates.has("01-01")) notes.push("1 January / New Year's Day: Public-holiday opening hours and transport may differ. Verify every attraction and service with its official provider before visiting.");
+  for (const note of notes) {
+    if (!itinerary.travelTips.some((tip: any) => String(tip || "").toLowerCase().includes(note.slice(0, 35).toLowerCase()))) {
+      itinerary.travelTips.push(note);
+    }
   }
 }
 
