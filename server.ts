@@ -23,6 +23,7 @@ import {
   generateReviewNotificationEmail
 } from "./src/services/emailService";
 import { reconcileItineraryBudget, setLiveUsdRates, getLiveCrossRate, detectCurrencyCode, parseNumericValue } from "./src/utils/budgetCalculator";
+import { classifyAgodaHotelsByRoomBudget } from "./src/utils/hotelRecommendationTiers";
 import { getAgodaStatus, searchAgodaHotels, warmAgodaCityIndex } from "./src/services/agodaService";
 import { repairKnownAttractionClosureConflicts } from "./src/utils/attractionCalendar";
 import { classifyMealRole } from "./src/utils/mealClassification";
@@ -7648,6 +7649,18 @@ app.post("/api/geocode", geocodeRateLimit, async (req, res) => {
   }
 });
 
+function buildAgodaGroupBookingUrl(rawUrl: string, adults: number, children: number, rooms: number): string {
+  try {
+    const url = new URL(String(rawUrl || ""));
+    url.searchParams.set("NumberofAdults", String(Math.max(1, adults)));
+    url.searchParams.set("NumberofChildren", String(Math.max(0, children)));
+    url.searchParams.set("Rooms", String(Math.max(1, rooms)));
+    return url.toString();
+  } catch {
+    return String(rawUrl || "");
+  }
+}
+
 // Attach Agoda live hotel results directly to the itinerary returned by the server.
 // This is deliberately fail-safe: any Agoda problem leaves the existing planning
 // recommendations untouched and can never fail trip generation.
@@ -7670,13 +7683,26 @@ async function attachLiveAgodaHotelsToItinerary(itinerary: any): Promise<any> {
       void warmAgodaCityIndex(false).catch((err: any) => console.warn("[Agoda] Background city-index warm-up failed:", err?.message || err));
       return itinerary;
     }
+    const partySize = Math.max(1, Number(itinerary.travelers) || 1);
+    const partyChildAges = Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.map(Number) : [];
+    const partyAdults = Math.max(1, partySize - partyChildAges.length);
+    const requestedRooms = Number(itinerary.roomCount);
+    const rooms = Number.isInteger(requestedRooms) && requestedRooms >= 1 && requestedRooms <= partySize
+      ? requestedRooms
+      : Math.ceil(partySize / 2);
+    // Agoda Affiliate Lite searches a representative room occupancy; it does not
+    // accept a multi-room count in its occupancy object. Search the typical room,
+    // then make the landing URL reflect the whole party and requested room count.
+    const adultsPerRoom = Math.max(1, Math.ceil(partyAdults / rooms));
+    const childrenPerRoom = Math.min(partyChildAges.length, Math.ceil(partyChildAges.length / rooms));
+    const representativeChildAges = partyChildAges.slice(0, childrenPerRoom);
     const result = await searchAgodaHotels({
       destination: String(itinerary.destination),
       checkInDate: String(itinerary.startDate),
       checkOutDate: String(itinerary.endDate),
-      adults: Math.max(1, (Number(itinerary.travelers) || 1) - (Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0)),
-      children: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0,
-      childrenAges: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges : [],
+      adults: adultsPerRoom,
+      children: childrenPerRoom,
+      childrenAges: representativeChildAges,
       currency,
       maxResult: 18,
     });
@@ -7693,7 +7719,7 @@ async function attachLiveAgodaHotelsToItinerary(itinerary: any): Promise<any> {
       rateCurrency: String(h.currency || currency).toUpperCase(),
       rating: Math.max(0, Math.min(5, Number(h.starRating) || 0)),
       distanceFromCenter: Number(h.reviewScore) > 0 ? `Guest score ${Number(h.reviewScore).toFixed(1)}/10` : "See Agoda details",
-      bookingLink: String(h.landingURL || "#"),
+      bookingLink: buildAgodaGroupBookingUrl(String(h.landingURL || "#"), partyAdults, partyChildAges.length, rooms),
       description: [h.includeBreakfast ? "Breakfast included" : "", h.freeWifi ? "Free Wi-Fi" : "", Number(h.reviewCount) > 0 ? `${Number(h.reviewCount).toLocaleString("en-US")} reviews` : ""].filter(Boolean).join(" • "),
       imageURL: h.imageURL ? String(h.imageURL) : undefined,
       reviewScore: Number(h.reviewScore) || undefined,
@@ -7702,21 +7728,22 @@ async function attachLiveAgodaHotelsToItinerary(itinerary: any): Promise<any> {
       freeWifi: Boolean(h.freeWifi),
       source: "agoda" as const,
     });
-    const byPrice = hotels.slice().sort((a,b) => Number(a.dailyRate)-Number(b.dailyRate));
-    const lowerCut=Math.max(1,Math.ceil(byPrice.length*0.4));
-    const upperCut=Math.max(lowerCut+1,Math.ceil(byPrice.length*0.72));
-    const budget = byPrice.slice(0,lowerCut).filter(h => Number(h.starRating) > 0 && Number(h.starRating) < 4);
-    const mid = byPrice.slice(lowerCut,upperCut).filter(h => Number(h.starRating) >= 3 && Number(h.starRating) < 4.5);
-    const luxury = byPrice.slice(upperCut).filter(h => Number(h.starRating) >= 4.5);
-    // Never pad a sparse tier with hotels from another class. Showing one or two
-    // genuine luxury choices is more trustworthy than labelling a budget hotel
-    // "Luxury" merely to fill three cards.
-    const take = (items:any[]) => items.slice(0,3).map(convert);
-    itinerary.hotelRecommendations = {
-      budget: take(budget),
-      midRange: take(mid),
-      luxury: take(luxury.slice().sort((a,b) => Number(b.reviewScore||0)-Number(a.reviewScore||0))),
-    };
+    const mappedHotels = hotels.map(convert);
+    const accommodationAmount = parseNumericValue(itinerary.estimatedBudgetBreakdown?.accommodation || 0);
+    const startMs = Date.parse(`${itinerary.startDate}T12:00:00Z`);
+    const endMs = Date.parse(`${itinerary.endDate}T12:00:00Z`);
+    const hotelNights = Number.isFinite(startMs) && Number.isFinite(endMs)
+      ? Math.max(0, Math.round((endMs - startMs) / 86400000))
+      : 0;
+    const perRoomNightAllowance = hotelNights > 0 && rooms > 0
+      ? accommodationAmount / hotelNights / rooms
+      : 0;
+    const budgetTiers = classifyAgodaHotelsByRoomBudget(mappedHotels, perRoomNightAllowance, currency);
+    // If the accommodation budget is missing, do not invent an affordability tier.
+    // Keep the provider options out of the budget/mid-range/luxury lists until a
+    // meaningful per-room allowance exists.
+    itinerary.hotelRecommendations = budgetTiers;
+    itinerary.hotelOccupancyNote = `Agoda rates were searched using a representative room occupancy of ${adultsPerRoom} adult${adultsPerRoom === 1 ? "" : "s"}${childrenPerRoom ? ` and ${childrenPerRoom} child${childrenPerRoom === 1 ? "" : "ren"}` : ""}. The booking link reflects ${partyAdults} adult${partyAdults === 1 ? "" : "s"}, ${partyChildAges.length} child${partyChildAges.length === 1 ? "" : "ren"} and ${rooms} requested room${rooms === 1 ? "" : "s"}, but multi-room availability, room allocation and final combined pricing must be confirmed with Agoda.`;
     itinerary.hotelRateSource = "agoda";
     itinerary.agodaCityId = result.city.cityId;
     console.log(`[Agoda] Itinerary enrichment applied: cityId=${result.city.cityId}, liveHotels=${hotels.length}.`);
@@ -7736,7 +7763,7 @@ app.get("/api/agoda-status", verifyUserAuth, (_req, res) => {
 app.post("/api/agoda-hotels", verifyUserAuth, async (req, res) => {
   const requestStartedAt = Date.now();
   try {
-    const { destination, checkInDate, checkOutDate, adults, children, currency, maxResult } = req.body || {};
+    const { destination, checkInDate, checkOutDate, adults, children, childrenAges, currency, maxResult, partyAdults, partyChildren, roomCount } = req.body || {};
     console.log(`[Agoda] /api/agoda-hotels received: destination="${String(destination || "").slice(0, 120)}", dates=${checkInDate || "?"}->${checkOutDate || "?"}.`);
     if (!destination || !checkInDate || !checkOutDate) {
       console.warn("[Agoda] /api/agoda-hotels rejected: required destination/date field missing.");
@@ -7756,11 +7783,19 @@ app.post("/api/agoda-hotels", verifyUserAuth, async (req, res) => {
       checkOutDate: String(checkOutDate),
       adults: Number(adults) || 2,
       children: Number(children) || 0,
+      childrenAges: Array.isArray(childrenAges) ? childrenAges : [],
       currency: String(currency || "USD"),
       maxResult: Number(maxResult) || 12,
     });
-    console.log(`[Agoda] /api/agoda-hotels success: cityId=${result.city.cityId}, hotels=${result.hotels.length}, elapsed=${Date.now() - requestStartedAt}ms.`);
-    return res.json({ source: "agoda", city: result.city, hotels: result.hotels });
+    const groupAdults = Math.max(1, Number(partyAdults) || Number(adults) || 2);
+    const groupChildren = Math.max(0, Number(partyChildren) || 0);
+    const groupRooms = Math.max(1, Number(roomCount) || 1);
+    const hotels = result.hotels.map((hotel) => ({
+      ...hotel,
+      landingURL: buildAgodaGroupBookingUrl(hotel.landingURL, groupAdults, groupChildren, groupRooms),
+    }));
+    console.log(`[Agoda] /api/agoda-hotels success: cityId=${result.city.cityId}, hotels=${hotels.length}, elapsed=${Date.now() - requestStartedAt}ms.`);
+    return res.json({ source: "agoda", city: result.city, hotels });
   } catch (error: any) {
     console.warn(`[Agoda] /api/agoda-hotels failed after ${Date.now() - requestStartedAt}ms:`, error?.message || error);
     return res.status(503).json({
