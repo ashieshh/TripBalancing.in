@@ -1565,7 +1565,7 @@ export const exportPremiumTravelPDF = async (
     { label: (itinerary as any).isAiBudgetPlanner ? "AI RECOMMENDED BUDGET" : "PLANNED BUDGET", val: String((itinerary as any).plannedBudget || itinerary.budgetAmount || "Bespoke"), color: [13, 148, 136] },
     { label: "REALISTIC ESTIMATE", val: String((itinerary as any).realisticEstimatedCost || itinerary.estimatedBudgetBreakdown?.total || "Calculating"), color: [2, 132, 199] },
     { label: "TRIP DURATION", val: `${itinerary.days?.length || 0} Days`, color: [79, 70, 229] },
-    { label: "TRAVEL PARTY", val: `${itinerary.travelers} Pax${itinerary.travelerType ? ` - ${itinerary.travelerType}` : ""}`, color: [217, 119, 6] },
+    { label: "TRAVEL PARTY", val: `${Math.max(1, Number(itinerary.travelers) || 1)} Travelers${Array.isArray(itinerary.childrenAges) && itinerary.childrenAges.length ? ` (${Math.max(0, Number(itinerary.travelers) - itinerary.childrenAges.length)} adults, ${itinerary.childrenAges.length} children)` : ""}`, color: [217, 119, 6] },
     { label: "TRAVEL STYLE", val: String(itinerary.travelStyle || "Premium").toUpperCase(), color: [20, 184, 166] },
     { label: "TRAVEL DATES", val: (travelDateRange || "DATES NOT PROVIDED").toUpperCase(), color: [225, 29, 72] },
     itinerary.origin
@@ -2564,7 +2564,10 @@ export const exportPremiumTravelPDF = async (
   // Rounding each intermediate amount to whole currency units caused the
   // displayed room rate multiplied by rooms and nights to disagree with total.
   const nightlyAllowance = hotelNights > 0 ? accommodationAllowance / hotelNights : 0;
-  const hotelRooms = Math.max(1, Number((itinerary as any).budgetHotelRooms) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2));
+  const requestedRoomCount = Number(itinerary.roomCount);
+  const hotelRooms = Number.isInteger(requestedRoomCount) && requestedRoomCount >= 1 && requestedRoomCount <= Math.max(1, Number(itinerary.travelers) || 1)
+    ? requestedRoomCount
+    : Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2);
   const perRoomNightAllowance = hotelRooms > 0 ? nightlyAllowance / hotelRooms : nightlyAllowance;
   const formatAllowance = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (nightlyAllowance > 0) {
@@ -2575,7 +2578,7 @@ export const exportPremiumTravelPDF = async (
     const selectedHotelText = (itinerary as any).budgetHotelName
       ? ` Budgeted stay: ${(itinerary as any).budgetHotelName}.`
       : "";
-    const allowanceText = `Trip accommodation allowance: ${currencySym}${formatAllowance(nightlyAllowance)} total per night across ${hotelRooms} room${hotelRooms === 1 ? "" : "s"} (${currencySym}${formatAllowance(perRoomNightAllowance)} per room/night; ${hotelNights} night${hotelNights === 1 ? "" : "s"}; estimated trip total ${currencySym}${formatAllowance(accommodationAllowance)}).${selectedHotelText} ${hasAgodaRates ? "Agoda rates are per room/night; confirm room type, taxes, availability and cancellation terms before booking." : "Room count assumes up to two travelers per room; recommendations are planning estimates, not a forced tier."}`;
+    const allowanceText = `Trip accommodation allowance: ${currencySym}${formatAllowance(nightlyAllowance)} total per night across ${hotelRooms} room${hotelRooms === 1 ? "" : "s"} (${currencySym}${formatAllowance(perRoomNightAllowance)} per room/night; ${hotelNights} night${hotelNights === 1 ? "" : "s"}; estimated trip total ${currencySym}${formatAllowance(accommodationAllowance)}).${selectedHotelText} ${hasAgodaRates ? `Agoda rates are per room/night; confirm room type, taxes, availability and cancellation terms before booking. ${(itinerary as any).hotelOccupancyNote || "The provider search does not confirm the full multi-room party allocation; verify all rooms and final combined pricing with Agoda."}` : "Room count assumes up to two travelers per room unless an explicit room count was entered; recommendations are planning estimates, not a forced tier."}`;
     const allowanceLines = doc.splitTextToSize(allowanceText, 180);
     doc.text(allowanceLines, marginX, y);
     y += allowanceLines.length * 3.4 + 4;
