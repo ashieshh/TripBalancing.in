@@ -237,6 +237,8 @@ export interface Itinerary {
     midRange: HotelRecommend[];
     luxury: HotelRecommend[];
   };
+  /** Explains that Agoda Lite prices a representative room, not confirmed multi-room inventory. */
+  hotelOccupancyNote?: string;
   detailedTransportationCosts?: DetailedTransportationCosts;
   foodBudgetDaily?: FoodBudgetDaily;
   attractionCosts?: AttractionCostItem[];

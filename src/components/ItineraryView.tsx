@@ -8,6 +8,7 @@ import {
   Search, Sun, CloudSun, Cloud, CloudRain, Snowflake, CloudLightning, PlaneTakeoff, Clock, MessageCircle
 } from "lucide-react";
 import { Itinerary, TripRecord, LoggedExpense } from "../types";
+import { isGenericFoodVenue } from "../utils/foodVenue";
 import { calculateExpenseSettlements, calculateExpenseSummary, calculateExpenseDayTotal, parseExpenseAmount } from "../utils/expenseSettlements";
 // Lazy-load heavier visual sub-components to optimize chunk size and page speed
 import DestinationWeather from "./DestinationWeather";
@@ -2290,7 +2291,7 @@ export default function ItineraryView({
                     </div>
                     <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{food.description}</p>
                     <div className="text-xs bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-xl border border-slate-100 dark:border-slate-900">
-                      <span className="font-bold text-teal-600 dark:text-teal-400 block mb-0.5">📍 Recommended Eatery:</span>
+                      <span className="font-bold text-teal-600 dark:text-teal-400 block mb-0.5">{isGenericFoodVenue(food.mustTryAt) ? "📍 Venue not verified — suggested venue type:" : "📍 Recommended Eatery:"}</span>
                       <span className="text-slate-700 dark:text-slate-300 font-medium">{food.mustTryAt}</span>
                     </div>
                   </div>

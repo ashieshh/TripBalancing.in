@@ -171,8 +171,12 @@ export default function BudgetBreakdownChart({ breakdown, loggedExpenses = [], i
               destination: itinerary.destination,
               checkInDate: itinerary.startDate,
               checkOutDate: itinerary.endDate,
-              adults: Math.max(1, Number(itinerary.travelers) || 1),
-              children: 0,
+              adults: Math.max(1, Math.ceil((Math.max(1, Number(itinerary.travelers) || 1) - (Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0)) / Math.max(1, Number(itinerary.roomCount) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2)))),
+              children: Math.min(Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0, Math.ceil((Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0) / Math.max(1, Number(itinerary.roomCount) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2)))),
+              childrenAges: (Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges : []).slice(0, Math.min(Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0, Math.ceil((Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0) / Math.max(1, Number(itinerary.roomCount) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2))))),
+              partyAdults: Math.max(1, Number(itinerary.travelers) || 1) - (Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0),
+              partyChildren: Array.isArray(itinerary.childrenAges) ? itinerary.childrenAges.length : 0,
+              roomCount: Math.max(1, Number(itinerary.roomCount) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2)),
               currency: baseCurrency,
               maxResult: 18,
             }),
@@ -207,7 +211,7 @@ export default function BudgetBreakdownChart({ breakdown, loggedExpenses = [], i
           source: "agoda",
         });
         const mappedHotels = hotels.map(convert);
-        const rooms = Math.max(1, Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2));
+        const rooms = Math.max(1, Number(itinerary.roomCount) || Math.ceil(Math.max(1, Number(itinerary.travelers) || 1) / 2));
         const accommodationText = String(breakdown.accommodation || "0").replace(/,/g, "");
         const accommodationAmount = Number(accommodationText.match(/[0-9]+(?:\.[0-9]+)?/)?.[0] || 0);
         const perRoomNightAllowance = accommodationNights > 0 ? accommodationAmount / accommodationNights / rooms : 0;
@@ -219,6 +223,7 @@ export default function BudgetBreakdownChart({ breakdown, loggedExpenses = [], i
           // Keep the same itinerary object current so PDF generation performed after
           // this fetch can use the live Agoda cards instead of stale planning estimates.
           itinerary.hotelRecommendations = mapped;
+          itinerary.hotelOccupancyNote = "Agoda rates were searched using a representative per-room occupancy. The booking link reflects the full party and requested room count, but multi-room availability, room allocation and final combined pricing must be confirmed with Agoda.";
           (itinerary as any).hotelRateSource = "agoda";
           // Rare fallback path: if Agoda became ready only after the initial trip response,
           // immediately synchronize the visible budget with the newly received live rate.
@@ -237,7 +242,7 @@ export default function BudgetBreakdownChart({ breakdown, loggedExpenses = [], i
     }
     void loadLiveAgodaHotels();
     return () => { cancelled = true; };
-  }, [itinerary?.destination, itinerary?.startDate, itinerary?.endDate, itinerary?.travelers, breakdown.total, breakdown.accommodation, breakdown.food, breakdown.activities, breakdown.transport]);
+  }, [itinerary?.destination, itinerary?.startDate, itinerary?.endDate, itinerary?.travelers, itinerary?.roomCount, itinerary?.childrenAges, breakdown.total, breakdown.accommodation, breakdown.food, breakdown.activities, breakdown.transport]);
 
   // Safe extraction of hotel recommendations with elegant fallbacks
   const estimatedHotelRecommendations = itinerary?.hotelRecommendations || {
