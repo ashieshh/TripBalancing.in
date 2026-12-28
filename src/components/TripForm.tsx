@@ -135,6 +135,7 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
       "Group Trip": 3,
     };
     if (nextType === "Solo") setTravelers(1);
+    else if (nextType === "Couple" || nextType === "Honeymoon") setTravelers(2);
     else setTravelers((current) => Math.max(current, minimums[nextType] || 1));
   };
 
@@ -273,6 +274,8 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
     if (!origin.trim()) return setError("Please enter your starting city.");
     if (!originConfirmed) return setError("Please select your starting city from the location suggestions.");
     if (!travelDays) return setError("Please enter the number of travel days.");
+    if ((travelerType === "Couple" || travelerType === "Honeymoon") && travelers !== 2) return setError("Couple and Honeymoon trips must have exactly 2 travelers. Choose Family, Friends or Group Trip for a larger party.");
+    if (travelerType === "Solo" && travelers !== 1) return setError("Solo trips must have exactly 1 traveler.");
     if (!recommendBudget && (!budgetVal || Number(budgetVal) <= 0)) return setError("Please enter your total budget.");
     const recommendationChildrenAges = childrenAgesInput.trim() ? childrenAgesInput.split(/[;,\s]+/).filter(Boolean).map(Number) : [];
     if (recommendationChildrenAges.some(age => !Number.isInteger(age) || age < 0 || age > 17) || recommendationChildrenAges.length >= travelers) return setError("Enter valid child ages from 0 to 17, with at least one adult traveler.");
@@ -331,6 +334,8 @@ export default function TripForm({ onSubmit, loading }: TripFormProps) {
     if (!originConfirmed) return setError("Please select your starting city from the suggestions before continuing.");
     if (!destinationConfirmed) return setError(planningMode === "help_choose" ? "Please select one recommended destination first." : "Please select your destination from the suggestions before continuing.");
     if (!tripDatesValid) return setError("Please select the trip dates.");
+    if ((travelerType === "Couple" || travelerType === "Honeymoon") && travelers !== 2) return setError("Couple and Honeymoon trips must have exactly 2 travelers. Choose Family, Friends or Group Trip for a larger party.");
+    if (travelerType === "Solo" && travelers !== 1) return setError("Solo trips must have exactly 1 traveler.");
     if (!recommendBudget && (!budgetVal || Number(budgetVal) <= 0)) return setError("Please enter your total trip budget.");
     const childrenAges = childrenAgesInput.trim() ? childrenAgesInput.split(/[;,\s]+/).filter(Boolean).map(Number) : [];
     if (childrenAges.some(age => !Number.isInteger(age) || age < 0 || age > 17) || childrenAges.length >= travelers) return setError("Enter valid child ages from 0 to 17, with at least one adult traveler.");
